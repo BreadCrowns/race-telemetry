@@ -212,8 +212,9 @@
       min-width: 280px;
     }
     .dock-input {
-      flex: 1;
-      min-width: 120px;
+      flex: 1 1 120px;
+      width: 0;
+      min-width: 80px;
       background: #060911;
       border: 1px solid rgba(212, 175, 55, 0.25);
       color: #fff;
@@ -926,9 +927,9 @@
     </div>
 
     <!-- ACTION 2: STATUS BAR TEXT -->
-    <div class="dock-cluster" style="flex:1; min-width:240px;">
+    <div class="dock-cluster" style="flex:1 1 360px; min-width:300px; max-width:100%;">
       <span class="dock-label">&#x1F4AC; Status Message</span>
-      <div class="status-input-row" style="flex:1; display:flex; gap:6px; align-items:center;">
+      <div class="status-input-row" style="flex:1; min-width:0; display:flex; gap:6px; align-items:center;">
         <input type="text" id="status-input" class="dock-input" placeholder="Custom status text (e.g. In P3, Box this lap, Push!)..." onkeydown="if(event.key==='Enter') updateCurrentStatus()" />
         <button type="button" class="btn-action" onclick="updateCurrentStatus()">Send</button>
         <button type="button" class="btn-action-clear" onclick="clearCurrentStatus()">Clear</button>
