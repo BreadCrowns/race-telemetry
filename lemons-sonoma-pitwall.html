@@ -553,6 +553,14 @@
     .leaflet-container {
       cursor: default !important;
     }
+    #map.map-unlocked,
+    #map.map-unlocked.leaflet-container {
+      cursor: grab !important;
+      touch-action: pan-x pan-y !important;
+    }
+    #map.map-unlocked.leaflet-drag-target {
+      cursor: grabbing !important;
+    }
 
     /* YouTube Live Stream Panel */
     #yt-panel {
@@ -1108,7 +1116,11 @@
     <div class="panel" style="display:flex; flex-direction:column;">
       <div class="panel-header">
         <span class="panel-title">&#x1F5FA;&#xFE0F; Sonoma Raceway Track Map</span>
-        <span class="panel-badge">2.54-Mile Full Carousel &bull; Locked</span>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="panel-badge" id="btn-map-lock" style="cursor:pointer;" onclick="toggleMapLock()" title="Toggle map zoom & pan">&#x1F512; Locked</button>
+          <button type="button" class="panel-badge" style="cursor:pointer;" onclick="centerMapOnTrack()" title="Reset view to Sonoma Raceway">&#x1F3AF; Track</button>
+          <button type="button" class="panel-badge" style="cursor:pointer;" onclick="centerMapOnCar()" title="Center map on live car GPS">&#x1F4CD; Car</button>
+        </div>
       </div>
       <div id="map"></div>
     </div>
@@ -1409,12 +1421,73 @@
       }
     }
 
-    // --- LEAFLET SATELLITE MAP (LOCKED TACTICAL RADAR VIEW) ---
+    // --- LEAFLET SATELLITE MAP (LOCKABLE TACTICAL RADAR VIEW) ---
     let map = null;
+    let mapLocked = true;
+    let zoomCtrl = null;
     let trackBoundsRef = null;
     let carIcon = null;
     let carMarker = null;
     let pathLine = null;
+
+    function applyMapLockState() {
+      if (!map) return;
+      const mapEl = document.getElementById("map");
+      const lockBtn = document.getElementById("btn-map-lock");
+      if (mapLocked) {
+        map.dragging.disable();
+        map.touchZoom.disable();
+        map.doubleClickZoom.disable();
+        map.scrollWheelZoom.disable();
+        map.boxZoom.disable();
+        map.keyboard.disable();
+        if (zoomCtrl) {
+          map.removeControl(zoomCtrl);
+          zoomCtrl = null;
+        }
+        if (mapEl) mapEl.classList.remove("map-unlocked");
+        if (lockBtn) {
+          lockBtn.innerHTML = "&#x1F512; Locked";
+          lockBtn.style.borderColor = "rgba(212, 175, 55, 0.25)";
+          lockBtn.style.color = "var(--mithril)";
+        }
+      } else {
+        map.dragging.enable();
+        map.touchZoom.enable();
+        map.doubleClickZoom.enable();
+        map.scrollWheelZoom.enable();
+        map.boxZoom.enable();
+        map.keyboard.enable();
+        if (!zoomCtrl && typeof L !== "undefined") {
+          zoomCtrl = L.control.zoom({ position: "topleft" }).addTo(map);
+        }
+        if (mapEl) mapEl.classList.add("map-unlocked");
+        if (lockBtn) {
+          lockBtn.innerHTML = "&#x1F513; Pan/Zoom";
+          lockBtn.style.borderColor = "var(--accent)";
+          lockBtn.style.color = "var(--accent-bright)";
+        }
+      }
+    }
+
+    function toggleMapLock() {
+      mapLocked = !mapLocked;
+      applyMapLockState();
+    }
+
+    function centerMapOnTrack() {
+      if (!map || !trackBoundsRef) return;
+      map.fitBounds(trackBoundsRef, { padding: [16, 16], animate: true });
+    }
+
+    function centerMapOnCar() {
+      if (!map || !latestGpsLat || !latestGpsLon) return;
+      if (mapLocked) {
+        mapLocked = false;
+        applyMapLockState();
+      }
+      map.setView([latestGpsLat, latestGpsLon], 16, { animate: true });
+    }
 
     function initTrackMap() {
       if (typeof L === "undefined") {
@@ -1474,9 +1547,9 @@
         trackBoundsRef = trackBounds;
         map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
 
-        // Keep map locked & perfectly centered on window resize
+        // Keep map locked & perfectly centered on window resize when locked
         window.addEventListener("resize", () => {
-          if (map) map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
+          if (map && mapLocked) map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
         });
 
         // Gate Circles & Center Markers with Tooltips
