@@ -862,14 +862,41 @@
 
       // Live Custom Status update from Pit Wall text box / Firebase (Independent)
       const statusText = (root.statusText || root.status || root.notes || root.customStatus || root.customText || root.message || (root.autox && (root.autox.statusText || root.autox.status || root.autox.notes)) || "").trim();
-      if (statusText) {
-        updateCustomStatus(statusText, false);
-      }
+      updateCustomStatus(statusText || "ON TRACK", false);
 
       // Pit state to control lap timer (stops in pits, resets on track)
       if (root.inPits !== undefined || root.pitState !== undefined) {
         const isPit = root.inPits === true || root.inPits === "true" || root.pitState === "pit" || root.pitState === "pits";
         setPitState(isPit, false);
+      } else if (root.autox && (root.autox.inPits !== undefined || root.autox.pitState !== undefined)) {
+        const isPit = root.autox.inPits === true || root.autox.inPits === "true" || root.autox.pitState === "pit" || root.autox.pitState === "pits";
+        setPitState(isPit, false);
+      }
+
+      // Live Lap Counts (Driver & Team)
+      if (root.driverLaps !== undefined) driverLaps = Number(root.driverLaps) || 0;
+      else if (root.lapNum !== undefined) driverLaps = Number(root.lapNum) || 0;
+      else if (root.autox && root.autox.runNum !== undefined) driverLaps = Number(root.autox.runNum) || 0;
+
+      if (root.teamLaps !== undefined) teamLaps = Number(root.teamLaps) || 0;
+      else if (root.laps && Array.isArray(root.laps)) teamLaps = root.laps.length;
+
+      // Live Stint & Lap Timers
+      if (root.stintStartTime !== undefined && Number(root.stintStartTime) > 0) {
+        stintStartTime = Number(root.stintStartTime);
+      }
+      if (root.lapStartTime !== undefined && Number(root.lapStartTime) > 0) {
+        lapStartTime = Number(root.lapStartTime);
+      }
+      if (root.lastLapFormatted && root.lastLapFormatted !== "--:--.--") {
+        lastLapVal.textContent = root.lastLapFormatted;
+      } else if (root.lastLapTimeMs && Number(root.lastLapTimeMs) > 0) {
+        lastLapVal.textContent = formatTimeMs(Number(root.lastLapTimeMs));
+      }
+      if (root.bestLapFormatted && root.bestLapFormatted !== "--:--.--") {
+        bestLapVal.textContent = root.bestLapFormatted;
+      } else if (root.bestLapTimeMs && Number(root.bestLapTimeMs) > 0) {
+        bestLapVal.textContent = formatTimeMs(Number(root.bestLapTimeMs));
       }
 
       let telem = root;
@@ -949,6 +976,7 @@
         fetchTelemetryFallback();
       }
     }, 1000);
+    fetchTelemetryFallback();
 
     function handleAppWakeup() {
       if (typeof firebase !== "undefined" && firebase.database) {
