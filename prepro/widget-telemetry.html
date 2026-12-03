@@ -670,16 +670,20 @@
     let carNumber = "#901";
     let eventTitle = "24 HOURS OF LEMONS • SONOMA RACEWAY";
 
-    let stintStartTime = Date.now() - (62 * 60 * 1000); // 62 mins into stint
+    let stintStartTime = Date.now();
+    let stintPausedAt = 0;
     const MAX_STINT_MS = 2 * 60 * 60 * 1000; // 2 hours max stint
+    let carState = "track"; // "track" | "pit" | "penalty"
 
-    let driverLaps = 15;
-    let teamLaps = 87;
+    let driverLaps = 0;
+    let teamLaps = 0;
 
-    let currentLap = 14;
-    let lapStartTime = Date.now() - 48000;
-    let lastLapMs = 113400; // 1:53.40
-    let bestLapMs = 111150; // 1:51.15
+    let currentLap = 0;
+    let lapStartTime = 0;
+    let timingRunning = false;
+    let stoppedLapText = "00:00.00";
+    let lastLapMs = 0;
+    let bestLapMs = 0;
 
     let targetSpeedMph = 0;
     let smoothSpeedMph = 0;
@@ -718,8 +722,9 @@
       const d = new Date(now);
       if (liveTimecodeVal) liveTimecodeVal.textContent = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())} UTC`;
 
-      // 3. Stint Clock & Visual Bar
-      const stintElapsed = now - stintStartTime;
+      // 3. Stint Clock & Visual Bar (exact parity with Pitwall: pause when not on track)
+      const effectiveNow = (carState !== "track" && stintPausedAt > 0) ? stintPausedAt : now;
+      const stintElapsed = Math.max(0, effectiveNow - stintStartTime);
       stintClockVal.textContent = formatClock(stintElapsed);
 
       const remainMs = Math.max(0, MAX_STINT_MS - stintElapsed);
@@ -747,18 +752,16 @@
       driverLapsVal.textContent = driverLaps;
       teamLapsVal.textContent = teamLaps;
 
-      // 5. Running Lap Timer (stops and displays PITS when in pits; resets when on track)
-      if (inPits) {
-        runningLapClock.textContent = "PITS";
+      // 5. Running Lap Timer (exact parity with Pitwall)
+      if (carState !== "track" || inPits) {
+        runningLapClock.textContent = (carState === "penalty") ? "PENALTY" : "PITS";
         runningLapClock.style.color = "#facc15";
-        wasInPits = true;
-      } else {
-        if (wasInPits) {
-          lapStartTime = now;
-          wasInPits = false;
-        }
+      } else if (timingRunning && lapStartTime > 0) {
         const lapElapsed = Math.max(0, now - lapStartTime);
         runningLapClock.textContent = formatTimeMs(lapElapsed);
+        runningLapClock.style.color = "#ffffff";
+      } else {
+        runningLapClock.textContent = stoppedLapText || "00:00.00";
         runningLapClock.style.color = "#ffffff";
       }
 
@@ -864,36 +867,61 @@
       const statusText = (root.statusText || root.status || root.notes || root.customStatus || root.customText || root.message || (root.autox && (root.autox.statusText || root.autox.status || root.autox.notes)) || "").trim();
       updateCustomStatus(statusText || "ON TRACK", false);
 
-      // Pit state to control lap timer (stops in pits, resets on track)
-      if (root.inPits !== undefined || root.pitState !== undefined) {
-        const isPit = root.inPits === true || root.inPits === "true" || root.pitState === "pit" || root.pitState === "pits";
-        setPitState(isPit, false);
-      } else if (root.autox && (root.autox.inPits !== undefined || root.autox.pitState !== undefined)) {
-        const isPit = root.autox.inPits === true || root.autox.inPits === "true" || root.autox.pitState === "pit" || root.autox.pitState === "pits";
-        setPitState(isPit, false);
+      // Pit / Car State to control lap timer & stint pause (exact parity with Pitwall)
+      const autox = root.autox || {};
+      const rawState = (root.carState || root.pitState || autox.carState || autox.pitState || "").toString().toLowerCase();
+      if (rawState === "penalty") {
+        carState = "penalty";
+      } else if (rawState === "pit" || rawState === "pits") {
+        carState = "pit";
+      } else if (rawState === "track") {
+        carState = "track";
+      } else if (root.inPits !== undefined) {
+        carState = (root.inPits === true || root.inPits === "true") ? "pit" : "track";
+      } else if (autox.inPits !== undefined) {
+        carState = (autox.inPits === true || autox.inPits === "true") ? "pit" : "track";
       }
+      setPitState(carState !== "track", false);
 
       // Live Lap Counts (Driver & Team)
       if (root.driverLaps !== undefined) driverLaps = Number(root.driverLaps) || 0;
       else if (root.lapNum !== undefined) driverLaps = Number(root.lapNum) || 0;
-      else if (root.autox && root.autox.runNum !== undefined) driverLaps = Number(root.autox.runNum) || 0;
+      else if (autox.runNum !== undefined) driverLaps = Number(autox.runNum) || 0;
 
       if (root.teamLaps !== undefined) teamLaps = Number(root.teamLaps) || 0;
-      else if (root.laps && Array.isArray(root.laps)) teamLaps = root.laps.length;
+      else if (root.laps && typeof root.laps === "object") teamLaps = Object.keys(root.laps).length;
 
-      // Live Stint & Lap Timers
+      // Live Stint Start & Pause Time (exact parity with Pitwall)
       if (root.stintStartTime !== undefined && Number(root.stintStartTime) > 0) {
         stintStartTime = Number(root.stintStartTime);
       }
-      if (root.lapStartTime !== undefined && Number(root.lapStartTime) > 0) {
-        lapStartTime = Number(root.lapStartTime);
+      if (root.stintPausedAt !== undefined) {
+        stintPausedAt = Number(root.stintPausedAt) || 0;
       }
-      if (root.lastLapFormatted && root.lastLapFormatted !== "--:--.--") {
+
+      // Live Lap Timer (exact parity with Pitwall)
+      if (root.lapStartTime && Number(root.lapStartTime) > 0) {
+        lapStartTime = Number(root.lapStartTime);
+        timingRunning = true;
+      } else if (autox.startTime && autox.state === "RUNNING") {
+        lapStartTime = Number(autox.startTime);
+        timingRunning = true;
+      } else if (autox.state === "STOPPED" || autox.state === "SAVED" || autox.rawFormatted || autox.finalFormatted) {
+        timingRunning = false;
+        lapStartTime = 0;
+        stoppedLapText = autox.finalFormatted || autox.rawFormatted || formatTimeMs(autox.finalTimeMs || autox.rawTimeMs || 0);
+      } else if (root.lapStartTime === 0) {
+        timingRunning = false;
+        lapStartTime = 0;
+        stoppedLapText = "00:00.00";
+      }
+
+      if (root.lastLapFormatted) {
         lastLapVal.textContent = root.lastLapFormatted;
       } else if (root.lastLapTimeMs && Number(root.lastLapTimeMs) > 0) {
         lastLapVal.textContent = formatTimeMs(Number(root.lastLapTimeMs));
       }
-      if (root.bestLapFormatted && root.bestLapFormatted !== "--:--.--") {
+      if (root.bestLapFormatted) {
         bestLapVal.textContent = root.bestLapFormatted;
       } else if (root.bestLapTimeMs && Number(root.bestLapTimeMs) > 0) {
         bestLapVal.textContent = formatTimeMs(Number(root.bestLapTimeMs));
@@ -1039,12 +1067,19 @@
 
     if (btnStateTrack) {
       btnStateTrack.addEventListener("click", () => {
+        carState = "track";
+        if (stintPausedAt > 0) {
+          stintStartTime += Math.max(0, Date.now() - stintPausedAt);
+          stintPausedAt = 0;
+        }
         setPitState(false, true);
       });
     }
 
     if (btnStatePit) {
       btnStatePit.addEventListener("click", () => {
+        carState = "pit";
+        if (stintPausedAt === 0) stintPausedAt = Date.now();
         setPitState(true, true);
       });
     }
@@ -1065,6 +1100,11 @@
       isDemoMode = !isDemoMode;
       btnToggleDemo.classList.toggle("active", isDemoMode);
       if (isDemoMode) {
+        carState = "track";
+        stintPausedAt = 0;
+        timingRunning = true;
+        driverLaps = 15;
+        teamLaps = 87;
         lapStartTime = Date.now();
         stintStartTime = Date.now() - (75 * 60 * 1000);
       }
@@ -1076,6 +1116,11 @@
     if (urlParams.get("demo") === "1" || urlParams.get("demo") === "true") {
       isDemoMode = true;
       btnToggleDemo.classList.add("active");
+      carState = "track";
+      stintPausedAt = 0;
+      timingRunning = true;
+      driverLaps = 15;
+      teamLaps = 87;
       lapStartTime = Date.now();
       stintStartTime = Date.now() - (75 * 60 * 1000);
     }
