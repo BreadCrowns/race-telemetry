@@ -1181,6 +1181,7 @@
 
     let activeDriver = localStorage.getItem("pitwall_active_driver") || "Matt";
     let stintStartTime = parseInt(localStorage.getItem("pitwall_stint_start") || Date.now().toString());
+    let stintPausedAt = parseInt(localStorage.getItem("pitwall_stint_paused_at") || "0");
     let currentStatusText = localStorage.getItem("pitwall_status_text") || "";
 
     // Lap timing state (Automated continuous loop)
@@ -1382,10 +1383,27 @@
 
     function setCarState(state) {
       const normalized = (state === "pit" || state === "pits") ? "pit" : (state === "penalty" ? "penalty" : "track");
+      const now = Date.now();
+
+      if (normalized === "track" && carState !== "track") {
+        // Resume stint timer from where it paused
+        if (stintPausedAt > 0) {
+          stintStartTime += Math.max(0, now - stintPausedAt);
+          stintPausedAt = 0;
+          localStorage.setItem("pitwall_stint_start", stintStartTime.toString());
+          localStorage.removeItem("pitwall_stint_paused_at");
+        }
+      } else if (normalized !== "track" && carState === "track") {
+        // Pause stint timer while in pits or penalty
+        stintPausedAt = now;
+        localStorage.setItem("pitwall_stint_paused_at", stintPausedAt.toString());
+      }
+
       carState = normalized;
       inPits = normalized !== "track";
       applyCarStateUI(normalized);
       updateDriverUI();
+      renderStintClock();
 
       const stateLabels = {
         track: "🏎️ Car Status: On Track",
@@ -1397,7 +1415,9 @@
       const payload = {
         inPits: inPits,
         pitState: normalized,
-        carState: normalized
+        carState: normalized,
+        stintStartTime: stintStartTime,
+        stintPausedAt: stintPausedAt
       };
 
       dbWrite("PATCH", "", payload)
@@ -1478,17 +1498,25 @@
 
       addLogEntry(`🏎️ Driver Change: ${prev} exited after ${stintMins}m. ${name} is now in the car.`);
 
-      // Reset stint timer
-      stintStartTime = Date.now();
+      // Reset stint timer (keep paused if currently in pits or penalty)
+      const now = Date.now();
+      stintStartTime = now;
+      stintPausedAt = (carState !== "track") ? now : 0;
       activeDriver = name;
 
       localStorage.setItem("pitwall_active_driver", name);
       localStorage.setItem("pitwall_stint_start", stintStartTime.toString());
+      if (stintPausedAt > 0) {
+        localStorage.setItem("pitwall_stint_paused_at", stintPausedAt.toString());
+      } else {
+        localStorage.removeItem("pitwall_stint_paused_at");
+      }
 
       updateDriverUI();
+      renderStintClock();
 
       // Update Firebase (instantly updates driver name on live YouTube HUD)
-      dbWrite("PATCH", "", { driver: name, stintStartTime: Date.now() }).catch(() => {});
+      dbWrite("PATCH", "", { driver: name, stintStartTime: stintStartTime, stintPausedAt: stintPausedAt }).catch(() => {});
       dbWrite("PATCH", "autox", { driver: name }).catch(() => {});
 
       playChime(880, 0.25);
@@ -1499,7 +1527,7 @@
       const heroTag = document.getElementById("hero-driver-tag");
 
       document.querySelectorAll(".driver-btn[id^='btn-driver-']").forEach(btn => {
-        btn.classList.toggle("active", carState === "track" && btn.id === `btn-driver-${activeDriver}`);
+        btn.classList.toggle("active", btn.id === `btn-driver-${activeDriver}`);
       });
 
       if (carState === "pit") {
@@ -1765,8 +1793,9 @@
     }
 
     // --- STINT CLOCK TICKER ---
-    setInterval(() => {
-      const elapsedMs = Math.max(0, Date.now() - stintStartTime);
+    function renderStintClock() {
+      const effectiveNow = (carState !== "track" && stintPausedAt > 0) ? stintPausedAt : Date.now();
+      const elapsedMs = Math.max(0, effectiveNow - stintStartTime);
       const hrs = Math.floor(elapsedMs / 3600000);
       const mins = Math.floor((elapsedMs % 3600000) / 60000);
       const secs = Math.floor((elapsedMs % 60000) / 1000);
@@ -1789,7 +1818,9 @@
         const remMs = Math.max(0, 7200000 - elapsedMs);
         const remH = Math.floor(remMs / 3600000);
         const remM = Math.floor((remMs % 3600000) / 60000);
-        heroStintRemain.textContent = `${remH}h ${remM}m REMAIN`;
+        heroStintRemain.textContent = (carState !== "track")
+          ? `${remH}h ${remM}m REMAIN (PAUSED)`
+          : `${remH}h ${remM}m REMAIN`;
       }
 
       // Lemons 2-Hour Stint Rule Warning (1h45m warn, 1h55m danger)
@@ -1800,7 +1831,8 @@
       } else {
         stintClockDisplay.style.color = "#ffffff";
       }
-    }, 1000);
+    }
+    setInterval(renderStintClock, 1000);
 
     // --- INGEST TELEMETRY FROM FIREBASE DATABASE (EXACT HUD PARITY) ---
     let latestFirebaseRoot = null;
@@ -1829,12 +1861,24 @@
         updateDriverUI();
       }
 
-      // Sync Stint Start Time from DB
+      // Sync Stint Start & Pause Time from DB
       if (root.stintStartTime) {
         const sTime = Number(root.stintStartTime);
         if (sTime > 0 && Math.abs(sTime - stintStartTime) > 5000) {
           stintStartTime = sTime;
           localStorage.setItem("pitwall_stint_start", stintStartTime.toString());
+        }
+      }
+      if (root.stintPausedAt !== undefined) {
+        const pTime = Number(root.stintPausedAt) || 0;
+        if (pTime !== stintPausedAt) {
+          stintPausedAt = pTime;
+          if (stintPausedAt > 0) {
+            localStorage.setItem("pitwall_stint_paused_at", stintPausedAt.toString());
+          } else {
+            localStorage.removeItem("pitwall_stint_paused_at");
+          }
+          renderStintClock();
         }
       }
 
@@ -1866,8 +1910,16 @@
         if (nextState !== carState) {
           carState = nextState;
           inPits = carState !== "track";
+          if (carState !== "track" && stintPausedAt === 0) {
+            stintPausedAt = Date.now();
+            localStorage.setItem("pitwall_stint_paused_at", stintPausedAt.toString());
+          } else if (carState === "track" && stintPausedAt > 0 && root.stintPausedAt === undefined) {
+            stintPausedAt = 0;
+            localStorage.removeItem("pitwall_stint_paused_at");
+          }
           applyCarStateUI(carState);
           updateDriverUI();
+          renderStintClock();
         }
       }
 
@@ -2310,6 +2362,7 @@
     updateEventBadgeUI();
     renderEventHistory();
     updateDriverUI();
+    renderStintClock();
     updateFuelUI();
     renderLapTable();
     valMiles.textContent = totalMiles.toFixed(1);
