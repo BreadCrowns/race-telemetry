@@ -84,7 +84,8 @@
       white-space: nowrap;
     }
     .cp-status-line {
-      width: 100%;
+      width: 0;
+      min-width: 100%;
       border-top: 1px solid rgba(255, 255, 255, 0.12);
       margin-top: 5px;
       padding-top: 3px;
@@ -109,13 +110,15 @@
     }
     .ticker-wrap {
       flex: 1;
+      min-width: 0;
       overflow: hidden;
       white-space: nowrap;
       position: relative;
     }
     .ticker-content {
-      display: inline-block;
+      display: inline-flex;
       white-space: nowrap;
+      will-change: transform;
     }
     .ticker-text {
       font-family: ui-monospace, SFMono-Regular, monospace;
@@ -124,16 +127,19 @@
       letter-spacing: 0.6px;
       text-transform: uppercase;
       color: #38bdf8;
+      flex-shrink: 0;
     }
     .ticker-clone {
-      margin-left: 24px;
+      display: none;
+    }
+    .animate-marquee .ticker-text {
+      padding-right: 36px;
     }
     @keyframes marquee {
       0% { transform: translateX(0); }
       100% { transform: translateX(-50%); }
     }
     .animate-marquee {
-      display: inline-flex !important;
       animation: marquee 14s linear infinite;
     }
     .animate-marquee:hover {
@@ -812,11 +818,14 @@
     }
 
     // --- STATUS BAR TEXT (COMPLETELY INDEPENDENT & ALWAYS CUSTOMIZABLE) ---
-    let currentCustomStatus = "ON TRACK";
+    let currentCustomStatus = "";
 
-    function updateCustomStatus(text, broadcastToDb = false) {
-      const clean = (text !== undefined && text !== null ? String(text) : "ON TRACK").trim();
-      currentCustomStatus = clean || "ON TRACK";
+    function updateCustomStatus(text, broadcastToDb = false, forceMeasure = false) {
+      const clean = ((text !== undefined && text !== null ? String(text) : "ON TRACK").trim()) || "ON TRACK";
+      const changed = clean !== currentCustomStatus;
+      if (!changed && !forceMeasure && !broadcastToDb) return;
+
+      currentCustomStatus = clean;
       if (customStatusText) customStatusText.textContent = currentCustomStatus.toUpperCase();
 
       if (cfgCustomStatus && cfgCustomStatus.value !== currentCustomStatus) {
@@ -825,37 +834,39 @@
 
       if (broadcastToDb) {
         try {
-          db.update({ statusText: currentCustomStatus, status: currentCustomStatus });
-          db.child("autox").update({ statusText: currentCustomStatus, status: currentCustomStatus });
+          if (db) {
+            db.update({ statusText: currentCustomStatus, status: currentCustomStatus });
+            db.child("autox").update({ statusText: currentCustomStatus, status: currentCustomStatus });
+          }
         } catch (e) {}
       }
 
       requestAnimationFrame(() => {
-        const textWidth = customStatusText ? customStatusText.scrollWidth : 0;
-        const containerWidth = tickerWrap ? tickerWrap.clientWidth : 0;
+        if (!tickerWrap || !customStatusText || !tickerContent) return;
+        // Temporarily reset marquee state to measure true single-line text width
+        tickerContent.classList.remove("animate-marquee");
+        if (customStatusClone) {
+          customStatusClone.textContent = "";
+          customStatusClone.style.display = "none";
+        }
+
+        const textWidth = customStatusText.scrollWidth;
+        const containerWidth = tickerWrap.clientWidth;
 
         if (containerWidth > 0 && textWidth > containerWidth) {
           if (customStatusClone) {
-            customStatusClone.textContent = `• • • ${currentCustomStatus.toUpperCase()}`;
-            customStatusClone.style.display = "inline";
+            customStatusClone.textContent = currentCustomStatus.toUpperCase();
+            customStatusClone.style.display = "inline-block";
           }
-          if (tickerContent) {
-            tickerContent.classList.add("animate-marquee");
-            const duration = Math.max(10, Math.round(currentCustomStatus.length * 0.25));
-            tickerContent.style.animationDuration = `${duration}s`;
-          }
-        } else {
-          if (customStatusClone) {
-            customStatusClone.textContent = "";
-            customStatusClone.style.display = "none";
-          }
-          if (tickerContent) tickerContent.classList.remove("animate-marquee");
+          const duration = Math.max(8, Math.round(textWidth / 45));
+          tickerContent.style.animationDuration = `${duration}s`;
+          tickerContent.classList.add("animate-marquee");
         }
       });
     }
 
     window.addEventListener("resize", () => {
-      updateCustomStatus(currentCustomStatus);
+      updateCustomStatus(currentCustomStatus || "ON TRACK", false, true);
     });
 
     function ingestTelemetryRoot(root) {
