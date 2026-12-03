@@ -194,6 +194,12 @@
       color: var(--accent-bright);
       box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
     }
+    .driver-btn.penalty-btn.active {
+      background: rgba(239, 68, 68, 0.25);
+      border: 1.5px solid var(--red);
+      color: #fca5a5;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+    }
     .dock-dispatch {
       flex: 1;
       min-width: 280px;
@@ -963,8 +969,8 @@
   <!-- Top Command Header -->
   <header>
     <div class="brand-section" onclick="openSheetsModal()" title="Click logo to open Google Sheets Live Auto Logger">
-      <div class="brand-title">⚔️ Fellowship of the Pit Wall • Sonoma 24h</div>
-      <span class="event-badge">Arse-Freeze-Apalooza • Quest of the 2.56-Mile Circuit</span>
+      <div class="brand-title">🏁 Sonoma 24h Pit Wall Command</div>
+      <span class="event-badge">24 Hours of Lemons • Arse-Freeze-Apalooza • 2.54-Mile Circuit</span>
     </div>
 
     <div class="header-controls">
@@ -977,7 +983,7 @@
       <!-- Live Telemetry Watchdog Pill -->
       <div class="watchdog-pill">
         <div class="status-beacon" id="gps-beacon"></div>
-        <span id="gps-status-text">PALANTÍR FEED SEARCHING</span>
+        <span id="gps-status-text">GPS FEED SEARCHING</span>
         <span style="color:var(--accent-bright);" id="gps-ping">--ms</span>
       </div>
     </div>
@@ -987,9 +993,9 @@
   <!-- COMPACT PIT ACTION DOCK (Takes Minimal Screen Space)          -->
   <!-- ------------------------------------------------------------- -->
   <div class="compact-action-dock">
-    <!-- ACTION 1: CHAMPION / DRIVER SELECTION -->
+    <!-- ACTION 1: DRIVER SELECTION -->
     <div class="dock-cluster">
-      <span class="dock-label">&#x1F6E1;&#xFE0F; Champion</span>
+      <span class="dock-label">&#x1F3CE;&#xFE0F; Driver</span>
       <div class="driver-btn-row">
         <button type="button" class="driver-btn active" id="btn-driver-Matt" onclick="selectDriver('Matt')">Matt</button>
         <button type="button" class="driver-btn" id="btn-driver-Jeff" onclick="selectDriver('Jeff')">Jeff</button>
@@ -999,9 +1005,9 @@
       </div>
     </div>
 
-    <!-- ACTION 2: DISPATCH STATUS TO DRIVER (CUSTOMIZABLE STATUS BAR) -->
+    <!-- ACTION 2: STATUS BAR TEXT -->
     <div class="dock-cluster" style="flex:1; min-width:240px;">
-      <span class="dock-label">&#x1F4DC; Status Bar Text</span>
+      <span class="dock-label">&#x1F4AC; Status Message</span>
       <div class="status-input-row" style="flex:1; display:flex; gap:6px; align-items:center;">
         <input type="text" id="status-input" class="dock-input" placeholder="Custom status text (e.g. In P3, Box this lap, Push!)..." onkeydown="if(event.key==='Enter') updateCurrentStatus()" />
         <button type="button" class="btn-action" onclick="updateCurrentStatus()">Send</button>
@@ -1009,18 +1015,19 @@
       </div>
     </div>
 
-    <!-- ACTION 3: CAR STATE / TIMER PRESET BUTTONS (ONLY AFFECTS TIMER) -->
+    <!-- ACTION 3: CAR STATUS (ON TRACK / IN PITS / PENALTY) -->
     <div class="dock-cluster">
-      <span class="dock-label">&#x23F1;&#xFE0F; Lap Timer Control</span>
+      <span class="dock-label">&#x1F6A6; Car Status</span>
       <div style="display:flex; gap:6px;">
-        <button type="button" class="driver-btn active" id="btn-state-track" onclick="setCarPitState(false)">🏎️ On Track (Reset)</button>
-        <button type="button" class="driver-btn" id="btn-state-pit" onclick="setCarPitState(true)">🅿️ In Pits (Stop)</button>
+        <button type="button" class="driver-btn active" id="btn-state-track" onclick="setCarState('track')">🏎️ On Track</button>
+        <button type="button" class="driver-btn" id="btn-state-pit" onclick="setCarState('pit')">🅿️ In Pits</button>
+        <button type="button" class="driver-btn penalty-btn" id="btn-state-penalty" onclick="setCarState('penalty')">⚠️ Penalty</button>
       </div>
     </div>
 
-    <!-- ACTION 3: PROVISIONS / FUEL LOGGING -->
+    <!-- ACTION 4: FUEL LOGGING -->
     <div class="dock-cluster">
-      <span class="dock-label">&#x26A1; Refuel</span>
+      <span class="dock-label">&#x26FD; Refuel</span>
       <div class="dock-fuel">
         <input type="number" step="0.1" id="fuel-added-input" class="dock-fuel-input" placeholder="Gal" />
         <button type="button" class="fuel-preset-btn" onclick="setFuelInput(5)">+5G</button>
@@ -1039,8 +1046,8 @@
     <!-- CARD 1: ACTIVE DRIVER & STINT -->
     <div class="hero-card champion">
       <div class="hero-card-header">
-        <span class="hero-card-title">&#x1F6E1;&#xFE0F; Champion at the Wheel</span>
-        <span class="hero-card-tag">Fellowship</span>
+        <span class="hero-card-title">&#x1F3CE;&#xFE0F; Active Driver</span>
+        <span class="hero-card-tag">In Car</span>
       </div>
       <div class="hero-val-huge" id="active-driver-name" style="color:var(--accent-bright);">MATT</div>
       <div class="stint-bar-wrap">
@@ -1058,8 +1065,8 @@
     <!-- CARD 2: CAR SPEED & TELEMETRY VITALS -->
     <div class="hero-card speed">
       <div class="hero-card-header">
-        <span class="hero-card-title">&#x1F4E1; Palant&iacute;r Telemetry</span>
-        <span class="hero-card-tag" id="telem-source">Sensor Logger</span>
+        <span class="hero-card-title">&#x1F4E1; Live Telemetry</span>
+        <span class="hero-card-tag" id="telem-source">GPS Feed</span>
       </div>
       <div class="hero-val-huge" id="val-speed">0 <span class="hero-unit">MPH</span></div>
       <div class="hero-sub-text">
@@ -1072,7 +1079,7 @@
     <div class="hero-card timer">
       <div class="hero-card-header">
         <span class="hero-card-title">&#x23F1;&#xFE0F; Automated GPS Lap Clock</span>
-        <span class="hero-card-tag">Sonoma Beam</span>
+        <span class="hero-card-tag">Start/Finish</span>
       </div>
       <div class="hero-val-huge" id="lap-clock" style="font-size:2.8rem; letter-spacing:0.04em;">00:00.00</div>
       <div class="hero-sub-text">
@@ -1082,10 +1089,10 @@
       </div>
     </div>
 
-    <!-- CARD 4: FUEL STRATEGY & MT. DOOM RANGE -->
+    <!-- CARD 4: FUEL STRATEGY & RANGE -->
     <div class="hero-card fuel">
       <div class="hero-card-header">
-        <span class="hero-card-title">&#x26A1; Provisions & Range</span>
+        <span class="hero-card-title">&#x26FD; Fuel & Range</span>
         <span class="hero-card-tag" id="val-fuel-gal">14.0 G</span>
       </div>
       <div class="hero-val-huge" id="proj-laps-remain" style="color:#22c55e;">~26 LAPS</div>
@@ -1104,19 +1111,19 @@
   <!-- HERO DISPATCH BANNER                                           -->
   <!-- ------------------------------------------------------------- -->
   <div class="hero-dispatch-banner">
-    <span>&#x1F4DC; LIVE DISPATCH TO DRIVER:</span>
-    <span id="live-status-text" style="color:var(--accent-bright); font-weight:700;">No dispatch set</span>
+    <span>&#x1F4AC; LIVE DRIVER STATUS:</span>
+    <span id="live-status-text" style="color:var(--accent-bright); font-weight:700;">No status set</span>
   </div>
 
   <!-- ------------------------------------------------------------- -->
-  <!-- MIDDLE SECTION: TRACK MAP (LEFT) & CHRONICLE / LOGS (RIGHT)   -->
+  <!-- MIDDLE SECTION: TRACK MAP (LEFT) & LAP HISTORY / LOGS (RIGHT) -->
   <!-- ------------------------------------------------------------- -->
   <div class="live-session-grid">
     
     <!-- LEFT COLUMN: High-Resolution Satellite Map (Dominates screen) -->
     <div class="panel" style="display:flex; flex-direction:column;">
       <div class="panel-header">
-        <span class="panel-title">&#x1F5FA;&#xFE0F; Map of Sonoma Raceway &bull; Middle-earth Circuit</span>
+        <span class="panel-title">&#x1F5FA;&#xFE0F; Sonoma Raceway Track Map</span>
         <span class="panel-badge">2.54-Mile Full Carousel Road Course &bull; Tactical Radar (Locked)</span>
       </div>
       <div id="map"></div>
@@ -1128,10 +1135,10 @@
       <!-- Lap Times Table -->
       <div class="panel" style="flex:1;">
         <div class="panel-header">
-          <span class="panel-title">&#x1F4D6; Chronicle of the Laps (<span id="table-lap-count">0</span>)</span>
+          <span class="panel-title">&#x23F1;&#xFE0F; Lap History (<span id="table-lap-count">0</span>)</span>
           <div style="display:flex; gap:6px;">
             <button type="button" class="panel-badge" style="cursor:pointer; background:rgba(34,197,94,0.18); border-color:#22c55e; color:#4ade80;" onclick="exportAllLapsToSheets()">&#x1F4CA; Push to Sheet</button>
-            <button type="button" class="panel-badge" style="cursor:pointer;" onclick="exportLapsCsv()">Export Scroll (CSV)</button>
+            <button type="button" class="panel-badge" style="cursor:pointer;" onclick="exportLapsCsv()">Export CSV</button>
           </div>
         </div>
         <div class="table-container">
@@ -1139,14 +1146,14 @@
             <thead>
               <tr>
                 <th>Lap</th>
-                <th>Champion</th>
+                <th>Driver</th>
                 <th>Time</th>
                 <th>Top MPH</th>
-                <th>Provisions</th>
+                <th>Fuel Used</th>
               </tr>
             </thead>
             <tbody id="lap-table-body">
-              <tr><td colspan="5" style="text-align:center; color:#94a3b8; font-family:var(--font-lotr); padding:16px;">Sundial beam armed.<br>Awaiting the Fellowship to complete Lap 1...</td></tr>
+              <tr><td colspan="5" style="text-align:center; color:#94a3b8; font-family:var(--font-lotr); padding:16px;">Automated GPS timing armed.<br>Waiting for car to complete Lap 1...</td></tr>
             </tbody>
           </table>
         </div>
@@ -1155,12 +1162,12 @@
       <!-- Team Race Logbook -->
       <div class="panel">
         <div class="panel-header">
-          <span class="panel-title">&#x1F4DC; Lore of the Pit Wall &bull; Live Event Log</span>
+          <span class="panel-title">&#x1F4CB; Pit Wall Event Log</span>
         </div>
         <div class="log-list" id="log-list">
           <div class="log-row">
             <span class="log-time">[START]</span>
-            <span class="log-msg">Sonoma 24 Hours of Lemons system armed. Speak friend and enter.</span>
+            <span class="log-msg">Sonoma 24 Hours of Lemons Pit Wall armed and ready.</span>
           </div>
         </div>
       </div>
@@ -1426,7 +1433,7 @@ function getOrCreateSheet(ss, sheetName, headers) {
 }
 
 function doGet(e) {
-  return ContentService.createTextOutput(JSON.stringify({ status: "online", system: "Fellowship Sonoma 24h Pit Wall Webhook" }))
+  return ContentService.createTextOutput(JSON.stringify({ status: "online", system: "Sonoma 24h Pit Wall Webhook" }))
     .setMimeType(ContentService.MimeType.JSON);
 }`;
 
@@ -1585,7 +1592,7 @@ function doGet(e) {
           body: JSON.stringify({
             type: "LOG",
             driver: activeDriver,
-            message: "Fellowship Sonoma 24h Pit Wall Webhook test connection successful!"
+            message: "Sonoma 24h Pit Wall Webhook test connection successful!"
           })
         });
         showToast("[OK] Test packet sent to Google Sheet!");
@@ -1775,33 +1782,47 @@ function doGet(e) {
     let carMarker = null;
     const pathLine = L.polyline([], { color: '#38bdf8', weight: 4, opacity: 0.85 }).addTo(map);
 
-    // --- TIMER CONTROL: ON TRACK (RESET) vs IN PITS (STOP) ---
+    // --- CAR STATUS CONTROL: ON TRACK / IN PITS / PENALTY ---
+    let carState = "track"; // "track" | "pit" | "penalty"
     let inPits = false;
 
-    function setCarPitState(pits) {
-      inPits = !!pits;
+    function applyCarStateUI(state) {
       const btnTrack = document.getElementById("btn-state-track");
       const btnPit = document.getElementById("btn-state-pit");
-      if (btnTrack && btnPit) {
-        if (inPits) {
-          btnPit.classList.add("active");
-          btnTrack.classList.remove("active");
-        } else {
-          btnTrack.classList.add("active");
-          btnPit.classList.remove("active");
-        }
-      }
+      const btnPenalty = document.getElementById("btn-state-penalty");
+      if (btnTrack) btnTrack.classList.toggle("active", state === "track");
+      if (btnPit) btnPit.classList.toggle("active", state === "pit");
+      if (btnPenalty) btnPenalty.classList.toggle("active", state === "penalty");
+    }
 
-      // Sync to Firebase to control HUD lap timer without touching custom status bar
-      db.update({ inPits: inPits, pitState: inPits ? "pit" : "track" })
+    function setCarState(state) {
+      const normalized = (state === "pit" || state === "pits") ? "pit" : (state === "penalty" ? "penalty" : "track");
+      carState = normalized;
+      inPits = normalized !== "track";
+      applyCarStateUI(normalized);
+
+      const stateLabels = {
+        track: "🏎️ Car Status: On Track",
+        pit: "🅿️ Car Status: In Pits",
+        penalty: "⚠️ Car Status: Penalty"
+      };
+
+      // Sync to Firebase for HUD & all pit wall devices
+      const payload = {
+        inPits: inPits,
+        pitState: normalized,
+        carState: normalized
+      };
+
+      db.update(payload)
         .then(() => {
-          addLogEntry(inPits ? "🅿️ Car entered Pits (Timer stopped)" : "🏎️ Car On Track (Timer reset)");
+          addLogEntry(stateLabels[normalized]);
         })
         .catch(err => {
-          console.error("Firebase pit state update failed:", err);
+          console.error("Firebase car state update failed:", err);
         });
 
-      db.child("autox").update({ inPits: inPits, pitState: inPits ? "pit" : "track" });
+      db.child("autox").update(payload);
     }
 
     // --- ACTION 1: CURRENT STATUS TEXT BOX (INDEPENDENT) ---
@@ -2276,26 +2297,27 @@ function doGet(e) {
         localStorage.setItem("pitwall_status_text", currentStatusText);
       } else if (!statusUpdate && currentStatusText) {
         currentStatusText = "";
-        liveStatusText.textContent = "No dispatch set";
+        liveStatusText.textContent = "No status set";
         localStorage.removeItem("pitwall_status_text");
       }
 
-      // Pit state to sync the 2 timer preset buttons
-      if (root.inPits !== undefined || root.pitState !== undefined) {
-        const isPit = root.inPits === true || root.inPits === "true" || root.pitState === "pit" || root.pitState === "pits";
-        if (isPit !== inPits) {
-          inPits = isPit;
-          const btnTrack = document.getElementById("btn-state-track");
-          const btnPit = document.getElementById("btn-state-pit");
-          if (btnTrack && btnPit) {
-            if (inPits) {
-              btnPit.classList.add("active");
-              btnTrack.classList.remove("active");
-            } else {
-              btnTrack.classList.add("active");
-              btnPit.classList.remove("active");
-            }
-          }
+      // Car status to sync the 3 state buttons (On Track / In Pits / Penalty)
+      if (root.carState !== undefined || root.pitState !== undefined || root.inPits !== undefined) {
+        const rawState = (root.carState || root.pitState || "").toString().toLowerCase();
+        let nextState = carState;
+        if (rawState === "penalty") {
+          nextState = "penalty";
+        } else if (rawState === "pit" || rawState === "pits") {
+          nextState = "pit";
+        } else if (rawState === "track") {
+          nextState = "track";
+        } else if (root.inPits !== undefined) {
+          nextState = (root.inPits === true || root.inPits === "true") ? "pit" : "track";
+        }
+        if (nextState !== carState) {
+          carState = nextState;
+          inPits = carState !== "track";
+          applyCarStateUI(carState);
         }
       }
 
@@ -2336,7 +2358,7 @@ function doGet(e) {
             const ms = Number(val.timeMs || val.finalTimeMs || val.rawTimeMs || 0);
             const formatted = val.timeFormatted || val.finalFormatted || val.rawFormatted || formatTimeMs(ms);
             const num = Number(val.lapNum || val.runNum || (idx + 1));
-            const drv = val.driver || "Fellowship";
+            const drv = val.driver || "Driver";
             const top = val.topSpeed || val.topMph || val.speed || "--";
             const fuel = val.fuelUsed || val.fuel || (measuredGalPerLap ? measuredGalPerLap.toFixed(2) : "0.45");
             const ts = Number(val.timestamp || 0);
@@ -2402,7 +2424,7 @@ function doGet(e) {
       valSpeed.innerHTML = `${Math.round(calcMph)} <span class="hero-unit">MPH</span>`;
 
       if (telemSource && (telem.source || telem.topic || telem.tid)) {
-        telemSource.textContent = (telem.source || telem.tid || "Palant&iacute;r").toUpperCase();
+        telemSource.textContent = (telem.source || telem.tid || "GPS").toUpperCase();
       }
 
       // Total Miles / Odometer from DB
@@ -2449,7 +2471,7 @@ function doGet(e) {
     }, (err) => {
       console.error("Firebase DB read error:", err);
       gpsBeacon.className = "status-beacon";
-      gpsStatusText.textContent = "PALANT&Iacute;R AUTH ERROR";
+      gpsStatusText.textContent = "GPS AUTH ERROR";
       gpsPing.textContent = "ERR";
     });
 
@@ -2477,7 +2499,7 @@ function doGet(e) {
       const now = Date.now();
       if (!lastGpsFixTimestamp && !lastGpsPacketWallTime) {
         gpsBeacon.className = "status-beacon";
-        gpsStatusText.textContent = "PALANT&Iacute;R FEED SEARCHING";
+        gpsStatusText.textContent = "GPS FEED SEARCHING";
         gpsPing.textContent = "--ms";
         return;
       }
@@ -2488,18 +2510,18 @@ function doGet(e) {
 
       if (effectiveAge < 3500) {
         gpsBeacon.className = "status-beacon online";
-        gpsStatusText.textContent = `PALANT&Iacute;R LIVE &plusmn;${latestGpsAcc}m`;
+        gpsStatusText.textContent = `GPS LIVE &plusmn;${latestGpsAcc}m`;
         gpsPing.textContent = `${effectiveAge}ms`;
         gpsPing.style.color = "#4ade80";
       } else if (effectiveAge < 7500) {
         const lagSec = Math.round(effectiveAge / 1000);
         gpsBeacon.className = "status-beacon warning";
-        gpsStatusText.textContent = `PALANT&Iacute;R DELAY (${lagSec}s)`;
+        gpsStatusText.textContent = `GPS DELAY (${lagSec}s)`;
         gpsPing.textContent = `${effectiveAge}ms`;
         gpsPing.style.color = "#facc15";
       } else {
         gpsBeacon.className = "status-beacon";
-        gpsStatusText.textContent = "PALANT&Iacute;R OFFLINE";
+        gpsStatusText.textContent = "GPS OFFLINE";
         gpsPing.textContent = "OFFLINE";
         gpsPing.style.color = "#f87171";
       }
@@ -2524,7 +2546,7 @@ function doGet(e) {
     updateFuelUI();
     renderLapTable();
     valMiles.textContent = totalMiles.toFixed(1);
-    liveStatusText.textContent = currentStatusText || "No dispatch set";
+    liveStatusText.textContent = currentStatusText || "No status set";
     if (lapDatabase.length > 0) {
       valLapCount.textContent = lapDatabase.length;
       valLastLap.textContent = lapDatabase[0].timeFormatted;
