@@ -548,6 +548,96 @@
     .leaflet-container {
       cursor: default !important;
     }
+
+    /* Left Panel Tabs (Track Map / YouTube Live Stream) */
+    .panel-tabs {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel-tab-btn {
+      background: #0d121e;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: #94a3b8;
+      font-family: var(--font-lotr);
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      padding: 5px 11px;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .panel-tab-btn:hover {
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .panel-tab-btn.active {
+      background: rgba(212, 175, 55, 0.22);
+      border-color: var(--accent);
+      color: var(--accent-bright);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.35);
+    }
+    #yt-panel {
+      height: 520px;
+      width: 100%;
+      border-radius: 6px;
+      background: #020617;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      display: none;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #yt-panel.active {
+      display: flex;
+    }
+    .yt-setup-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+    .yt-setup-title {
+      font-family: var(--font-lotr);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .yt-setup-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 520px;
+    }
+    .yt-url-input {
+      flex: 1;
+      background: #0c111d;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 6px;
+      padding: 9px 12px;
+      color: #fff;
+      font-size: 13px;
+      font-family: var(--font-ui);
+      outline: none;
+    }
+    .yt-url-input:focus {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+    }
+    .yt-player-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      flex: 1;
+      background: #000;
+    }
     .gate-tooltip {
       background: rgba(8, 12, 20, 0.94) !important;
       border: 1px solid rgba(212, 175, 55, 0.5) !important;
@@ -1041,13 +1131,31 @@
   <!-- ------------------------------------------------------------- -->
   <div class="live-session-grid">
     
-    <!-- LEFT COLUMN: High-Resolution Satellite Map (Dominates screen) -->
+    <!-- LEFT COLUMN: Track Map & Live Stream Tabs -->
     <div class="panel" style="display:flex; flex-direction:column;">
       <div class="panel-header">
-        <span class="panel-title">&#x1F5FA;&#xFE0F; Sonoma Raceway Track Map</span>
-        <span class="panel-badge">2.54-Mile Full Carousel Road Course &bull; Tactical Radar (Locked)</span>
+        <div class="panel-tabs">
+          <button type="button" class="panel-tab-btn active" id="tab-btn-map" onclick="switchLeftTab('map')">&#x1F5FA;&#xFE0F; Track Map</button>
+          <button type="button" class="panel-tab-btn" id="tab-btn-yt" onclick="switchLeftTab('yt')">&#x1F4FA; Live Stream</button>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="panel-badge" id="left-panel-badge">2.54-Mile Full Carousel &bull; Locked</span>
+          <button type="button" class="panel-badge" id="yt-change-btn" style="display:none; cursor:pointer;" onclick="resetYouTubeStream()">Change URL</button>
+        </div>
       </div>
       <div id="map"></div>
+      <div id="yt-panel">
+        <div class="yt-setup-box" id="yt-setup-box">
+          <div class="yt-setup-title">&#x1F4FA; Embed YouTube Live Stream</div>
+          <div style="font-size:12px; color:#94a3b8; max-width:440px;">Paste a YouTube live stream or video URL below to spawn the player inside this window.</div>
+          <div class="yt-setup-row">
+            <input type="text" id="yt-url-input" class="yt-url-input" placeholder="https://www.youtube.com/watch?v=... or youtu.be/..." onkeydown="if(event.key==='Enter') loadYouTubeStream()" />
+            <button type="button" class="btn-action" onclick="loadYouTubeStream()">Load Stream</button>
+          </div>
+          <div id="yt-error-msg" style="font-size:11px; color:#f87171; min-height:14px;"></div>
+        </div>
+        <div id="yt-player-wrap" style="display:none; flex:1; flex-direction:column; width:100%; height:100%;"></div>
+      </div>
     </div>
 
     <!-- RIGHT COLUMN: Laps Database & Logbook -->
@@ -1255,8 +1363,108 @@
       } catch (e) {}
     }
 
+    // --- LEFT PANEL TABS: TRACK MAP / YOUTUBE STREAM ---
+    let activeLeftTab = "map";
+    let savedYtUrl = localStorage.getItem("pitwall_yt_url") || "";
+
+    function extractYouTubeId(raw) {
+      const val = (raw || "").trim();
+      if (!val) return null;
+      if (/^[a-zA-Z0-9_-]{11}$/.test(val)) return val;
+      try {
+        const u = new URL(val.startsWith("http") ? val : "https://" + val);
+        if (u.hostname.includes("youtu.be")) {
+          const id = u.pathname.replace(/^\//, "").split("/")[0];
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+        const vParam = u.searchParams.get("v");
+        if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam;
+        const match = u.pathname.match(/\/(?:embed|live|shorts|v)\/([a-zA-Z0-9_-]{11})/);
+        if (match) return match[1];
+      } catch (e) {}
+      return null;
+    }
+
+    function switchLeftTab(tab) {
+      activeLeftTab = tab === "yt" ? "yt" : "map";
+      const mapEl = document.getElementById("map");
+      const ytEl = document.getElementById("yt-panel");
+      const btnMap = document.getElementById("tab-btn-map");
+      const btnYt = document.getElementById("tab-btn-yt");
+      const badge = document.getElementById("left-panel-badge");
+      const changeBtn = document.getElementById("yt-change-btn");
+
+      if (btnMap) btnMap.classList.toggle("active", activeLeftTab === "map");
+      if (btnYt) btnYt.classList.toggle("active", activeLeftTab === "yt");
+
+      if (activeLeftTab === "map") {
+        if (mapEl) mapEl.style.display = "block";
+        if (ytEl) ytEl.classList.remove("active");
+        if (badge) badge.textContent = "2.54-Mile Full Carousel • Locked";
+        if (changeBtn) changeBtn.style.display = "none";
+        if (map) {
+          setTimeout(() => {
+            map.invalidateSize();
+            if (trackBoundsRef) map.fitBounds(trackBoundsRef, { padding: [16, 16], animate: false });
+          }, 50);
+        }
+      } else {
+        if (mapEl) mapEl.style.display = "none";
+        if (ytEl) ytEl.classList.add("active");
+        if (badge) badge.textContent = "YouTube Live";
+        const playerWrap = document.getElementById("yt-player-wrap");
+        if (changeBtn) changeBtn.style.display = (playerWrap && playerWrap.style.display === "flex") ? "inline-block" : "none";
+      }
+    }
+
+    function spawnYouTubePlayer(videoId) {
+      const setupBox = document.getElementById("yt-setup-box");
+      const playerWrap = document.getElementById("yt-player-wrap");
+      const changeBtn = document.getElementById("yt-change-btn");
+      if (!playerWrap) return;
+
+      playerWrap.innerHTML = `<iframe class="yt-player-frame" src="https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+      playerWrap.style.display = "flex";
+      if (setupBox) setupBox.style.display = "none";
+      if (changeBtn && activeLeftTab === "yt") changeBtn.style.display = "inline-block";
+    }
+
+    function loadYouTubeStream() {
+      const input = document.getElementById("yt-url-input");
+      const errEl = document.getElementById("yt-error-msg");
+      const raw = input ? input.value.trim() : "";
+      const videoId = extractYouTubeId(raw);
+      if (!videoId) {
+        if (errEl) errEl.textContent = "Please paste a valid YouTube stream URL (youtube.com/watch?v=... or youtu.be/...).";
+        return;
+      }
+      if (errEl) errEl.textContent = "";
+      savedYtUrl = raw;
+      localStorage.setItem("pitwall_yt_url", savedYtUrl);
+      dbWrite("PATCH", "", { youtubeUrl: savedYtUrl }).catch(() => {});
+      spawnYouTubePlayer(videoId);
+    }
+
+    function resetYouTubeStream() {
+      const setupBox = document.getElementById("yt-setup-box");
+      const playerWrap = document.getElementById("yt-player-wrap");
+      const changeBtn = document.getElementById("yt-change-btn");
+      const input = document.getElementById("yt-url-input");
+      if (playerWrap) {
+        playerWrap.innerHTML = "";
+        playerWrap.style.display = "none";
+      }
+      if (setupBox) setupBox.style.display = "flex";
+      if (changeBtn) changeBtn.style.display = "none";
+      if (input) {
+        input.value = savedYtUrl;
+        input.focus();
+      }
+    }
+
     // --- LEAFLET SATELLITE MAP (LOCKED TACTICAL RADAR VIEW) ---
     let map = null;
+    let trackBoundsRef = null;
     let carIcon = null;
     let carMarker = null;
     let pathLine = null;
@@ -1316,6 +1524,7 @@
 
         // Automatically zoom and fit tightly into the full 24 Hours of Lemons track boundary
         const trackBounds = trackPolyline.getBounds();
+        trackBoundsRef = trackBounds;
         map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
 
         // Keep map locked & perfectly centered on window resize
@@ -1843,6 +2052,17 @@
         localStorage.setItem("pitwall_event_name", currentEventName);
         localStorage.setItem("pitwall_event_slug", currentEventSlug);
         updateEventBadgeUI();
+      }
+
+      if (root.youtubeUrl && root.youtubeUrl !== savedYtUrl) {
+        const ytId = extractYouTubeId(root.youtubeUrl);
+        if (ytId) {
+          savedYtUrl = root.youtubeUrl;
+          localStorage.setItem("pitwall_yt_url", savedYtUrl);
+          const ytInput = document.getElementById("yt-url-input");
+          if (ytInput) ytInput.value = savedYtUrl;
+          spawnYouTubePlayer(ytId);
+        }
       }
 
       const autox = root.autox || {};
@@ -2397,6 +2617,12 @@
     renderStintClock();
     updateFuelUI();
     renderLapTable();
+    if (savedYtUrl) {
+      const savedId = extractYouTubeId(savedYtUrl);
+      const ytInput = document.getElementById("yt-url-input");
+      if (ytInput) ytInput.value = savedYtUrl;
+      if (savedId) spawnYouTubePlayer(savedId);
+    }
     valMiles.textContent = totalMiles.toFixed(1);
     liveStatusText.textContent = currentStatusText || "No status set";
     if (lapDatabase.length > 0) {
