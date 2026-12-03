@@ -1824,7 +1824,7 @@
 
       if (effectiveAge < 3500) {
         gpsBeacon.className = "status-beacon online";
-        gpsStatusText.textContent = `GPS LIVE &plusmn;${latestGpsAcc}m`;
+        gpsStatusText.textContent = `GPS LIVE ±${latestGpsAcc}m`;
         gpsPing.textContent = `${effectiveAge}ms`;
         gpsPing.style.color = "#4ade80";
       } else if (effectiveAge < 7500) {
