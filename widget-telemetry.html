@@ -618,8 +618,15 @@
       appId: "1:183922450878:web:5faabfd6d163f1c6c119ef"
     };
 
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database().ref("raceTelemetry");
+    let db = null;
+    try {
+      if (typeof firebase !== "undefined") {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database().ref("raceTelemetry");
+      }
+    } catch (e) {
+      console.warn("Firebase SDK init skipped, using REST fallback:", e);
+    }
 
     // --- DOM REFERENCES ---
     const btnOpenSettings = document.getElementById("btn-open-settings");
@@ -960,7 +967,9 @@
       checkGpsStatusFreshness();
     }
 
-    db.on("value", (snap) => ingestTelemetryRoot(snap.val()));
+    if (db) {
+      db.on("value", (snap) => ingestTelemetryRoot(snap.val()));
+    }
 
     let isFetchingFallback = false;
     async function fetchTelemetryFallback() {
@@ -1018,12 +1027,16 @@
     window.addEventListener("focus", handleAppWakeup);
     window.addEventListener("pageshow", handleAppWakeup);
 
-    firebase.database().ref(".info/connected").on("value", (snap) => {
-      if (!snap.val() && !isDemoMode) {
-        try { firebase.database().goOnline(); } catch (e) {}
-        fetchTelemetryFallback();
+    try {
+      if (typeof firebase !== "undefined" && firebase.database) {
+        firebase.database().ref(".info/connected").on("value", (snap) => {
+          if (!snap.val() && !isDemoMode) {
+            try { firebase.database().goOnline(); } catch (e) {}
+            fetchTelemetryFallback();
+          }
+        });
       }
-    });
+    } catch (e) {}
 
     // Settings Drawer Controls
     function openDrawer() {
