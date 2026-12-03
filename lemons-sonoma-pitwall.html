@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Cinzel+Decorative:wght@700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
 
   <!-- Leaflet CSS for Track Map -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
 
   <style>
     * {
@@ -941,9 +941,8 @@
 
   </div>
 
-  <!-- Leaflet JS for Map -->
-
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet JS for Map (primary jsDelivr + fallback unpkg) -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <!-- Firebase SDKs -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
@@ -1076,95 +1075,114 @@
       } catch (e) {}
     }
 
-        // --- LEAFLET SATELLITE MAP (LOCKED TACTICAL RADAR VIEW) ---
-    const map = L.map("map", {
-      zoomControl: false,
-      scrollWheelZoom: false,
-      doubleClickZoom: false,
-      touchZoom: false,
-      boxZoom: false,
-      keyboard: false,
-      dragging: false,
-      attributionControl: false
-    });
-
-    // Explicitly lock all user panning & zoom controls
-    map.dragging.disable();
-    map.touchZoom.disable();
-    map.doubleClickZoom.disable();
-    map.scrollWheelZoom.disable();
-    map.boxZoom.disable();
-    map.keyboard.disable();
-
-    // Clean ESRI World Imagery (High-Res Satellite)
-    L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
-      maxZoom: 19
-    }).addTo(map);
-
-    // High-contrast outer track boundary casing (dark halo)
-    L.polyline(SONOMA_TRACK_OUTLINE, {
-      color: "#050811",
-      weight: 6,
-      opacity: 0.9,
-      lineCap: "round",
-      lineJoin: "round"
-    }).addTo(map);
-
-    // Inner vibrant raceway line (One Ring Gold)
-    const trackPolyline = L.polyline(SONOMA_TRACK_OUTLINE, {
-      color: "#d4af37",
-      weight: 3.5,
-      opacity: 1,
-      lineCap: "round",
-      lineJoin: "round"
-    }).addTo(map);
-
-    // Automatically zoom and fit tightly into the full 24 Hours of Lemons track boundary
-    const trackBounds = trackPolyline.getBounds();
-    map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
-
-    // Keep map locked & perfectly centered on window resize
-    window.addEventListener("resize", () => {
-      map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
-    });
-
-    // Gate Circles & Center Markers with Tooltips
-    SONOMA_GATES.forEach(gate => {
-      // Beam trigger radius
-      L.circle([gate.lat, gate.lon], {
-        radius: SONOMA_CONFIG.triggerRadiusMeters,
-        color: gate.color,
-        fillColor: gate.color,
-        fillOpacity: 0.22,
-        weight: 1.5,
-        dashArray: "3, 3"
-      }).addTo(map);
-
-      // Gate center pin
-      const marker = L.circleMarker([gate.lat, gate.lon], {
-        radius: 4,
-        color: "#ffffff",
-        fillColor: gate.color,
-        fillOpacity: 1,
-        weight: 1.5
-      }).addTo(map);
-
-      marker.bindTooltip(gate.name, {
-        permanent: false,
-        direction: "top",
-        className: "gate-tooltip"
-      });
-    });
-
-    // Car GPS Marker & Live Breadcrumb Trail
-    const carIcon = L.divIcon({
-      className: 'custom-car-marker',
-      html: '<div style="background:#22c55e; width:14px; height:14px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 14px #22c55e;"></div>',
-      iconSize: [14, 14],
-      iconAnchor: [7, 7]
-    });
+    // --- LEAFLET SATELLITE MAP (LOCKED TACTICAL RADAR VIEW) ---
+    let map = null;
+    let carIcon = null;
     let carMarker = null;
-    const pathLine = L.polyline([], { color: '#38bdf8', weight: 4, opacity: 0.85 }).addTo(map);
+    let pathLine = null;
+
+    function initTrackMap() {
+      if (typeof L === "undefined") {
+        console.error("Leaflet (L) failed to load; map disabled so controls remain active.");
+        const mapEl = document.getElementById("map");
+        if (mapEl) {
+          mapEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:13px;padding:20px;text-align:center;">Map library failed to load. Pit wall controls and telemetry remain active.</div>';
+        }
+        return;
+      }
+
+      try {
+        map = L.map("map", {
+          zoomControl: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false,
+          touchZoom: false,
+          boxZoom: false,
+          keyboard: false,
+          dragging: false,
+          attributionControl: false
+        });
+
+        // Explicitly lock all user panning & zoom controls
+        map.dragging.disable();
+        map.touchZoom.disable();
+        map.doubleClickZoom.disable();
+        map.scrollWheelZoom.disable();
+        map.boxZoom.disable();
+        map.keyboard.disable();
+
+        // Clean ESRI World Imagery (High-Res Satellite)
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19
+        }).addTo(map);
+
+        // High-contrast outer track boundary casing (dark halo)
+        L.polyline(SONOMA_TRACK_OUTLINE, {
+          color: "#050811",
+          weight: 6,
+          opacity: 0.9,
+          lineCap: "round",
+          lineJoin: "round"
+        }).addTo(map);
+
+        // Inner vibrant raceway line (One Ring Gold)
+        const trackPolyline = L.polyline(SONOMA_TRACK_OUTLINE, {
+          color: "#d4af37",
+          weight: 3.5,
+          opacity: 1,
+          lineCap: "round",
+          lineJoin: "round"
+        }).addTo(map);
+
+        // Automatically zoom and fit tightly into the full 24 Hours of Lemons track boundary
+        const trackBounds = trackPolyline.getBounds();
+        map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
+
+        // Keep map locked & perfectly centered on window resize
+        window.addEventListener("resize", () => {
+          if (map) map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
+        });
+
+        // Gate Circles & Center Markers with Tooltips
+        SONOMA_GATES.forEach(gate => {
+          L.circle([gate.lat, gate.lon], {
+            radius: SONOMA_CONFIG.triggerRadiusMeters,
+            color: gate.color,
+            fillColor: gate.color,
+            fillOpacity: 0.22,
+            weight: 1.5,
+            dashArray: "3, 3"
+          }).addTo(map);
+
+          const marker = L.circleMarker([gate.lat, gate.lon], {
+            radius: 4,
+            color: "#ffffff",
+            fillColor: gate.color,
+            fillOpacity: 1,
+            weight: 1.5
+          }).addTo(map);
+
+          marker.bindTooltip(gate.name, {
+            permanent: false,
+            direction: "top",
+            className: "gate-tooltip"
+          });
+        });
+
+        // Car GPS Marker & Live Breadcrumb Trail
+        carIcon = L.divIcon({
+          className: 'custom-car-marker',
+          html: '<div style="background:#22c55e; width:14px; height:14px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 14px #22c55e;"></div>',
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        });
+        pathLine = L.polyline([], { color: '#38bdf8', weight: 4, opacity: 0.85 }).addTo(map);
+      } catch (err) {
+        console.error("Map initialization failed:", err);
+      }
+    }
+
+    initTrackMap();
 
     // --- CAR STATUS CONTROL: ON TRACK / IN PITS / PENALTY ---
     let carState = "track"; // "track" | "pit" | "penalty"
@@ -1761,15 +1779,19 @@
         latestGpsLon = Number(rawLon);
         latestGpsAcc = accNum;
 
-        const pos = [latestGpsLat, latestGpsLon];
-        if (!carMarker) {
-          carMarker = L.marker(pos, { icon: carIcon }).addTo(map);
-        } else {
-          carMarker.setLatLng(pos);
-        }
-        pathLine.addLatLng(pos);
-        if (pathLine.getLatLngs().length > 300) {
-          pathLine.setLatLngs(pathLine.getLatLngs().slice(-300));
+        if (map && typeof L !== "undefined") {
+          const pos = [latestGpsLat, latestGpsLon];
+          if (!carMarker) {
+            carMarker = L.marker(pos, { icon: carIcon }).addTo(map);
+          } else {
+            carMarker.setLatLng(pos);
+          }
+          if (pathLine) {
+            pathLine.addLatLng(pos);
+            if (pathLine.getLatLngs().length > 300) {
+              pathLine.setLatLngs(pathLine.getLatLngs().slice(-300));
+            }
+          }
         }
 
         // Pass to automated timing loop
