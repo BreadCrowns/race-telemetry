@@ -94,6 +94,12 @@
       border-radius: 4px;
       letter-spacing: 1px;
       text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .event-badge:hover {
+      background: rgba(212, 175, 55, 0.24);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.35);
     }
 
     .header-controls {
@@ -207,6 +213,7 @@
     }
     .dock-input {
       flex: 1;
+      min-width: 120px;
       background: #060911;
       border: 1px solid rgba(212, 175, 55, 0.25);
       color: #fff;
@@ -246,14 +253,20 @@
     .btn-action-clear {
       background: #141926;
       border: 1px solid rgba(212, 175, 55, 0.25);
-      color: #94a3b8;
+      color: #cbd5e1;
       font-family: var(--font-lotr);
       font-weight: 700;
       font-size: 10px;
-      padding: 6px 8px;
+      padding: 6px 10px;
       border-radius: 4px;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       text-transform: uppercase;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      flex-shrink: 0;
       transition: all 0.15s ease;
     }
     .btn-action-clear:hover {
@@ -737,15 +750,153 @@
     }
     .log-time { color: #64748b; font-weight: 700; white-space: nowrap; }
     .log-msg { color: #e2e8f0; }
+    /* Event Selection Splash Screen */
+    .event-splash-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 20%, rgba(21, 27, 41, 0.96) 0%, rgba(5, 7, 13, 0.98) 80%);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 18px;
+    }
+    .event-splash-overlay.hidden {
+      display: none;
+    }
+    .event-splash-card {
+      width: 100%;
+      max-width: 640px;
+      background: linear-gradient(180deg, #131926 0%, #0b0f19 100%);
+      border: 1px solid var(--accent);
+      border-top: 3px solid var(--accent-bright);
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(212, 175, 55, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .event-splash-title {
+      font-family: var(--font-lotr);
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--accent-bright);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+    }
+    .event-splash-sub {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+    .event-option-box {
+      background: #070a12;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .event-option-heading {
+      font-family: var(--font-lotr);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .event-new-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .event-name-input {
+      flex: 1;
+      min-width: 200px;
+      background: #0c111d;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 6px;
+      padding: 9px 12px;
+      color: #fff;
+      font-size: 13px;
+      font-family: var(--font-ui);
+      outline: none;
+    }
+    .event-name-input:focus {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+    }
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .event-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #0d1321;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .event-list-item.active-session {
+      border-color: rgba(34, 197, 94, 0.5);
+      background: rgba(34, 197, 94, 0.08);
+    }
+    .event-item-name {
+      font-family: var(--font-lotr);
+      font-size: 13px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .event-item-meta {
+      font-size: 11px;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
+
+  <!-- Event Selection Splash Screen -->
+  <div class="event-splash-overlay" id="event-splash">
+    <div class="event-splash-card">
+      <div>
+        <div class="event-splash-title">🏁 Sonoma 24h Pit Wall • Event Setup</div>
+        <div class="event-splash-sub">Start a fresh event to reset lap history and event logs, or continue a previous session.</div>
+      </div>
+
+      <div class="event-option-box">
+        <div class="event-option-heading">➕ Start New Event (Resets Laps &amp; Logs)</div>
+        <div class="event-new-row">
+          <input type="text" id="new-event-name-input" class="event-name-input" placeholder="Event name (e.g. Sonoma 24h - Saturday)" onkeydown="if(event.key==='Enter') startNewEvent()" />
+          <button type="button" class="btn-action" onclick="startNewEvent()">Start New Event</button>
+        </div>
+      </div>
+
+      <div class="event-option-box">
+        <div class="event-option-heading">📂 Continue Previous Event</div>
+        <div class="event-list" id="event-history-list">
+          <div style="font-size:12px; color:#94a3b8; padding:6px 0;">Loading saved events...</div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- Top Command Header -->
   <header>
     <div class="brand-section">
       <div class="brand-title">🏁 Sonoma 24h Pit Wall Command</div>
-      <span class="event-badge">24 Hours of Lemons • Arse-Freeze-Apalooza • 2.54-Mile Circuit</span>
+      <span class="event-badge" id="header-event-badge" onclick="openEventSplash()" title="Click to switch event or reset logs">24 Hours of Lemons • Arse-Freeze-Apalooza • 2.54-Mile Circuit</span>
     </div>
 
     <div class="header-controls">
@@ -815,8 +966,8 @@
     <!-- CARD 1: ACTIVE DRIVER & STINT -->
     <div class="hero-card champion">
       <div class="hero-card-header">
-        <span class="hero-card-title">&#x1F3CE;&#xFE0F; Active Driver</span>
-        <span class="hero-card-tag">In Car</span>
+        <span class="hero-card-title" id="hero-driver-title">&#x1F3CE;&#xFE0F; Active Driver</span>
+        <span class="hero-card-tag" id="hero-driver-tag">In Car</span>
       </div>
       <div class="hero-val-huge" id="active-driver-name" style="color:var(--accent-bright);">MATT</div>
       <div class="stint-bar-wrap">
@@ -1233,6 +1384,7 @@
       carState = normalized;
       inPits = normalized !== "track";
       applyCarStateUI(normalized);
+      updateDriverUI();
 
       const stateLabels = {
         track: "🏎️ Car Status: On Track",
@@ -1342,11 +1494,32 @@
     }
 
     function updateDriverUI() {
-      document.querySelectorAll(".driver-btn").forEach(btn => {
-        btn.classList.toggle("active", btn.id === `btn-driver-${activeDriver}`);
+      const heroTitle = document.getElementById("hero-driver-title");
+      const heroTag = document.getElementById("hero-driver-tag");
+
+      document.querySelectorAll(".driver-btn[id^='btn-driver-']").forEach(btn => {
+        btn.classList.toggle("active", carState === "track" && btn.id === `btn-driver-${activeDriver}`);
       });
-      activeDriverName.textContent = activeDriver.toUpperCase();
-      stintDriverDisplay.textContent = activeDriver.toUpperCase();
+
+      if (carState === "pit") {
+        if (heroTitle) heroTitle.innerHTML = "&#x1F17F;&#xFE0F; Car Status";
+        if (heroTag) heroTag.textContent = "In Pits";
+        activeDriverName.textContent = "IN PITS";
+        activeDriverName.style.color = "#eab308";
+        stintDriverDisplay.textContent = "IN PITS";
+      } else if (carState === "penalty") {
+        if (heroTitle) heroTitle.innerHTML = "&#x26A0;&#xFE0F; Car Status";
+        if (heroTag) heroTag.textContent = "Penalty";
+        activeDriverName.textContent = "PENALTY";
+        activeDriverName.style.color = "#ef4444";
+        stintDriverDisplay.textContent = "PENALTY";
+      } else {
+        if (heroTitle) heroTitle.innerHTML = "&#x1F3CE;&#xFE0F; Active Driver";
+        if (heroTag) heroTag.textContent = "In Car";
+        activeDriverName.textContent = activeDriver.toUpperCase();
+        activeDriverName.style.color = "var(--accent-bright)";
+        stintDriverDisplay.textContent = activeDriver.toUpperCase();
+      }
     }
 
     // --- ACTION 3: FUEL LOGGING & PROJECTIONS ---
@@ -1629,15 +1802,27 @@
     }, 1000);
 
     // --- INGEST TELEMETRY FROM FIREBASE DATABASE (EXACT HUD PARITY) ---
+    let latestFirebaseRoot = null;
+
     function ingestTelemetryRoot(root) {
       if (!root) return;
+      latestFirebaseRoot = root;
+
+      if (root.eventName && root.eventName !== currentEventName) {
+        currentEventName = root.eventName;
+        currentEventSlug = root.eventSlug || slugifyEvent(currentEventName);
+        localStorage.setItem("pitwall_event_name", currentEventName);
+        localStorage.setItem("pitwall_event_slug", currentEventSlug);
+        updateEventBadgeUI();
+      }
 
       const autox = root.autox || {};
 
-      // 1. Driver Name from DB
+      // 1. Driver Name from DB (ignore status strings like "In Pits" / "Penalty")
       const incomingDriver = (root.driver || autox.driver || "").trim();
-      if (incomingDriver && incomingDriver.toUpperCase() !== activeDriver.toUpperCase()) {
-        const matched = ["Matt", "Jeff", "Liam", "Ryan", "Tony"].find(d => d.toLowerCase() === incomingDriver.toLowerCase());
+      const incomingDriverLower = incomingDriver.toLowerCase();
+      if (incomingDriver && incomingDriverLower !== "in pits" && incomingDriverLower !== "penalty" && incomingDriver.toUpperCase() !== activeDriver.toUpperCase()) {
+        const matched = ["Matt", "Jeff", "Liam", "Ryan", "Tony"].find(d => d.toLowerCase() === incomingDriverLower);
         activeDriver = matched || incomingDriver;
         localStorage.setItem("pitwall_active_driver", activeDriver);
         updateDriverUI();
@@ -1681,6 +1866,7 @@
           carState = nextState;
           inPits = carState !== "track";
           applyCarStateUI(carState);
+          updateDriverUI();
         }
       }
 
@@ -1753,6 +1939,14 @@
           valBestLap.textContent = (bestLapTimeMs !== Infinity) ? formatTimeMs(bestLapTimeMs) : (root.bestLapFormatted || "--:--.--");
           renderLapTable();
         }
+      } else if (root.lapNum === 0 && !root.laps && lapDatabase.length > 0) {
+        lapDatabase = [];
+        bestLapTimeMs = Infinity;
+        localStorage.setItem("race_team_laps", "[]");
+        valLapCount.textContent = "0";
+        valLastLap.textContent = "--:--.--";
+        valBestLap.textContent = "--:--.--";
+        renderLapTable();
       } else if (root.lapNum !== undefined || root.runNum !== undefined) {
         valLapCount.textContent = root.lapNum || root.runNum;
       }
@@ -1830,6 +2024,10 @@
       }
 
       checkGpsWatchdog();
+      const splashEl = document.getElementById("event-splash");
+      if (splashEl && !splashEl.classList.contains("hidden")) {
+        renderEventHistory();
+      }
     }
 
     // --- 1. REALTIME WEBSOCKET LISTENER ---
@@ -1908,7 +2106,208 @@
     }
     requestAnimationFrame(timerTick);
 
+    // --- EVENT SELECTION SPLASH & LOG RESET ---
+    let currentEventName = localStorage.getItem("pitwall_event_name") || "Sonoma 24h • Arse-Freeze-Apalooza";
+    let currentEventSlug = localStorage.getItem("pitwall_event_slug") || "sonoma-24h-default";
+    let eventHistory = JSON.parse(localStorage.getItem("pitwall_events_history") || "[]");
+
+    function slugifyEvent(name) {
+      return (name || "event").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || ("event-" + Date.now());
+    }
+
+    function updateEventBadgeUI() {
+      const badge = document.getElementById("header-event-badge");
+      if (badge) {
+        badge.textContent = `${currentEventName} • 2.54-Mile Circuit (Switch)`;
+      }
+    }
+
+    function archiveCurrentEventSnapshot() {
+      if (lapDatabase.length === 0) return;
+      const summary = {
+        slug: currentEventSlug,
+        name: currentEventName,
+        lapCount: lapDatabase.length,
+        totalMiles: Number(totalMiles.toFixed(1)),
+        updatedAt: Date.now(),
+        laps: lapDatabase.slice()
+      };
+      const idx = eventHistory.findIndex(e => e.slug === summary.slug);
+      if (idx >= 0) eventHistory[idx] = summary;
+      else eventHistory.unshift(summary);
+      eventHistory = eventHistory.slice(0, 15);
+      localStorage.setItem("pitwall_events_history", JSON.stringify(eventHistory));
+      dbWrite("PUT", `events/${summary.slug}`, summary).catch(() => {});
+    }
+
+    function renderEventHistory() {
+      const listEl = document.getElementById("event-history-list");
+      if (!listEl) return;
+
+      const items = [];
+      const fbLapsCount = latestFirebaseRoot && latestFirebaseRoot.laps ? Object.keys(latestFirebaseRoot.laps).length : lapDatabase.length;
+      const fbEventName = (latestFirebaseRoot && latestFirebaseRoot.eventName) || currentEventName;
+      items.push({
+        slug: "__current__",
+        name: fbEventName,
+        lapCount: fbLapsCount,
+        updatedAt: Date.now(),
+        isCurrent: true
+      });
+
+      const merged = [...eventHistory];
+      if (latestFirebaseRoot && latestFirebaseRoot.events && typeof latestFirebaseRoot.events === "object") {
+        Object.entries(latestFirebaseRoot.events).forEach(([slug, ev]) => {
+          if (ev && ev.name && !merged.some(m => m.slug === slug)) {
+            merged.push({
+              slug,
+              name: ev.name,
+              lapCount: ev.lapCount || (ev.laps ? Object.keys(ev.laps).length : 0),
+              totalMiles: ev.totalMiles || 0,
+              updatedAt: ev.updatedAt || 0,
+              laps: Array.isArray(ev.laps) ? ev.laps : (ev.laps ? Object.values(ev.laps) : [])
+            });
+          }
+        });
+      }
+
+      merged.filter(e => e.slug !== currentEventSlug).forEach(e => items.push(e));
+
+      listEl.innerHTML = items.map(ev => {
+        const dateStr = ev.updatedAt ? new Date(ev.updatedAt).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+        const tag = ev.isCurrent ? " • ACTIVE SESSION" : "";
+        return `
+          <div class="event-list-item ${ev.isCurrent ? "active-session" : ""}">
+            <div>
+              <div class="event-item-name">${ev.name}${tag}</div>
+              <div class="event-item-meta">${ev.lapCount || 0} laps${dateStr ? " • " + dateStr : ""}</div>
+            </div>
+            <button type="button" class="btn-action" onclick="continueEvent('${ev.slug}')">Continue</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function openEventSplash() {
+      renderEventHistory();
+      const splash = document.getElementById("event-splash");
+      if (splash) splash.classList.remove("hidden");
+    }
+
+    function closeEventSplash() {
+      const splash = document.getElementById("event-splash");
+      if (splash) splash.classList.add("hidden");
+    }
+
+    function startNewEvent() {
+      const input = document.getElementById("new-event-name-input");
+      const rawName = input ? input.value.trim() : "";
+      const newName = rawName || `Sonoma 24h (${new Date().toLocaleDateString()})`;
+      const newSlug = `${slugifyEvent(newName)}-${Date.now().toString().slice(-4)}`;
+
+      archiveCurrentEventSnapshot();
+
+      currentEventName = newName;
+      currentEventSlug = newSlug;
+      localStorage.setItem("pitwall_event_name", currentEventName);
+      localStorage.setItem("pitwall_event_slug", currentEventSlug);
+
+      // Reset laps, timing, miles, and event log
+      lapDatabase = [];
+      bestLapTimeMs = Infinity;
+      totalMiles = 0;
+      timingRunning = false;
+      currentLapStartTime = 0;
+      fuelLapsSinceFill = 0;
+      fuelMilesSinceFill = 0;
+
+      localStorage.setItem("race_team_laps", "[]");
+      localStorage.setItem("pitwall_total_miles", "0.0");
+      localStorage.setItem("pitwall_fuel_laps", "0");
+      localStorage.setItem("pitwall_fuel_miles", "0");
+
+      valLapCount.textContent = "0";
+      valLastLap.textContent = "--:--.--";
+      valBestLap.textContent = "--:--.--";
+      lapClock.textContent = "00:00.00";
+      valMiles.textContent = "0.0";
+      renderLapTable();
+
+      if (logList) logList.innerHTML = "";
+      addLogEntry(`New event started: ${newName}. Logs & lap history reset.`);
+
+      dbWrite("PATCH", "", {
+        eventName: currentEventName,
+        eventSlug: currentEventSlug,
+        laps: null,
+        lapNum: 0,
+        lastLapTimeMs: 0,
+        lastLapFormatted: "--:--.--",
+        bestLapTimeMs: 0,
+        bestLapFormatted: "--:--.--",
+        lapStartTime: 0,
+        totalMiles: 0
+      }).catch(() => {});
+      dbWrite("PATCH", "autox", { eventName: currentEventName, runNum: 0 }).catch(() => {});
+
+      if (input) input.value = "";
+      updateEventBadgeUI();
+      closeEventSplash();
+    }
+
+    function continueEvent(slug) {
+      if (slug === "__current__" || slug === currentEventSlug) {
+        updateEventBadgeUI();
+        closeEventSplash();
+        return;
+      }
+
+      const found = eventHistory.find(e => e.slug === slug) ||
+        (latestFirebaseRoot && latestFirebaseRoot.events && latestFirebaseRoot.events[slug]);
+      if (!found) {
+        closeEventSplash();
+        return;
+      }
+
+      archiveCurrentEventSnapshot();
+
+      currentEventName = found.name || slug;
+      currentEventSlug = slug;
+      lapDatabase = Array.isArray(found.laps) ? found.laps.slice() : (found.laps ? Object.values(found.laps) : []);
+      totalMiles = Number(found.totalMiles || 0);
+      bestLapTimeMs = lapDatabase.length > 0 ? Math.min(...lapDatabase.map(l => Number(l.timeMs || Infinity))) : Infinity;
+
+      localStorage.setItem("pitwall_event_name", currentEventName);
+      localStorage.setItem("pitwall_event_slug", currentEventSlug);
+      localStorage.setItem("race_team_laps", JSON.stringify(lapDatabase));
+      localStorage.setItem("pitwall_total_miles", totalMiles.toFixed(1));
+
+      valLapCount.textContent = lapDatabase.length;
+      valLastLap.textContent = lapDatabase.length > 0 ? lapDatabase[0].timeFormatted : "--:--.--";
+      valBestLap.textContent = (bestLapTimeMs !== Infinity) ? formatTimeMs(bestLapTimeMs) : "--:--.--";
+      valMiles.textContent = totalMiles.toFixed(1);
+      renderLapTable();
+
+      if (logList) logList.innerHTML = "";
+      addLogEntry(`Resumed event: ${currentEventName} (${lapDatabase.length} laps).`);
+
+      const lapsMap = {};
+      lapDatabase.forEach((lap, idx) => { lapsMap[lap.key || `lap-${idx}`] = lap; });
+      dbWrite("PATCH", "", {
+        eventName: currentEventName,
+        eventSlug: currentEventSlug,
+        laps: Object.keys(lapsMap).length > 0 ? lapsMap : null,
+        lapNum: lapDatabase.length,
+        totalMiles: Number(totalMiles.toFixed(1))
+      }).catch(() => {});
+
+      updateEventBadgeUI();
+      closeEventSplash();
+    }
+
     // --- INITIALIZATION ---
+    updateEventBadgeUI();
+    renderEventHistory();
     updateDriverUI();
     updateFuelUI();
     renderLapTable();
