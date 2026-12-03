@@ -74,7 +74,7 @@
       display: inline-flex;
       flex-direction: column;
       border-left: 4px solid var(--accent);
-      padding: 7px 14px 6px 14px;
+      padding: 5px 14px 6px 14px;
       gap: 0;
       border-radius: 10px;
       box-shadow: 0 8px 30px rgba(0, 0, 0, 0.78), inset 0 0 18px rgba(212, 175, 55, 0.08);
@@ -82,6 +82,38 @@
       transition: transform 0.15s ease, box-shadow 0.15s ease;
       min-width: 440px;
       overflow: hidden;
+    }
+    .cp-team-banner {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 0;
+      min-width: 100%;
+      margin-bottom: 4px;
+      padding-bottom: 3px;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+    }
+    .cp-team-rule {
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(to right, transparent, rgba(212, 175, 55, 0.55));
+    }
+    .cp-team-rule.right {
+      background: linear-gradient(to left, transparent, rgba(212, 175, 55, 0.55));
+    }
+    .cp-team-name {
+      font-family: var(--font-lotr);
+      font-size: 9px;
+      font-weight: 900;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--accent-bright);
+      text-shadow: 0 0 8px rgba(212, 175, 55, 0.35);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .combined-pill::before {
       content: "";
@@ -539,6 +571,13 @@
         <circle cx="4.5" cy="4.5" r="1.2" fill="#f5cf53" stroke="none"/>
       </svg>
       
+      <!-- Team Name Banner Along Top Edge -->
+      <div class="cp-team-banner">
+        <span class="cp-team-rule"></span>
+        <span class="cp-team-name">✦ The Fieroship of the Ring ✦</span>
+        <span class="cp-team-rule right"></span>
+      </div>
+
       <!-- Top Metrics Row -->
       <div class="cp-top-row">
         <!-- Car Number Badge with Integrated GPS LED Status Dot -->
