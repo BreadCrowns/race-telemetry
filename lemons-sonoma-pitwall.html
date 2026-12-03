@@ -127,21 +127,22 @@
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: var(--red);
-      box-shadow: 0 0 6px var(--red);
+      background: #ef4444;
+      box-shadow: 0 0 6px #ef4444;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
     }
     .status-beacon.online {
-      background: var(--accent-bright);
-      box-shadow: 0 0 10px var(--accent-bright);
-      animation: pulse-gold 1.6s infinite;
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+      animation: pulse-green 1.6s infinite;
     }
     .status-beacon.warning {
-      background: #facc15;
-      box-shadow: 0 0 10px #facc15;
+      background: #eab308;
+      box-shadow: 0 0 8px #eab308;
     }
-    @keyframes pulse-gold {
+    @keyframes pulse-green {
       0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.55; transform: scale(0.9); }
+      50% { opacity: 0.6; transform: scale(0.9); }
     }
 
     /* ------------------------------------------------------------- */
