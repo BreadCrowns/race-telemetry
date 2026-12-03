@@ -482,16 +482,21 @@
     }
 
     /* ------------------------------------------------------------- */
-    /* DASHBOARD MAIN SECTION: MAP & LAPS CHRONICLE                   */
+    /* DASHBOARD MAIN SECTION: MAP & LIVE STREAM SIDE BY SIDE        */
     /* ------------------------------------------------------------- */
     .live-session-grid {
       display: grid;
-      grid-template-columns: 1.55fr 1fr;
+      grid-template-columns: 1fr 1fr;
       gap: 10px;
-      flex: 1;
+    }
+    .bottom-logs-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 10px;
     }
     @media (max-width: 1024px) {
-      .live-session-grid { grid-template-columns: 1fr; }
+      .live-session-grid,
+      .bottom-logs-grid { grid-template-columns: 1fr; }
     }
 
     .panel {
@@ -536,7 +541,7 @@
 
     /* Tactical Map Radar Panel */
     #map {
-      height: 520px;
+      height: 460px;
       width: 100%;
       border-radius: 6px;
       background: #020617;
@@ -549,48 +554,16 @@
       cursor: default !important;
     }
 
-    /* Left Panel Tabs (Track Map / YouTube Live Stream) */
-    .panel-tabs {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .panel-tab-btn {
-      background: #0d121e;
-      border: 1px solid rgba(212, 175, 55, 0.25);
-      color: #94a3b8;
-      font-family: var(--font-lotr);
-      font-size: 11px;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.8px;
-      padding: 5px 11px;
-      border-radius: 5px;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-    .panel-tab-btn:hover {
-      color: #fff;
-      border-color: var(--accent);
-    }
-    .panel-tab-btn.active {
-      background: rgba(212, 175, 55, 0.22);
-      border-color: var(--accent);
-      color: var(--accent-bright);
-      box-shadow: 0 0 10px rgba(212, 175, 55, 0.35);
-    }
+    /* YouTube Live Stream Panel */
     #yt-panel {
-      height: 520px;
+      height: 460px;
       width: 100%;
       border-radius: 6px;
       background: #020617;
       border: 1px solid rgba(212, 175, 55, 0.25);
-      display: none;
+      display: flex;
       flex-direction: column;
       overflow: hidden;
-    }
-    #yt-panel.active {
-      display: flex;
     }
     .yt-setup-box {
       flex: 1;
@@ -1127,23 +1100,28 @@
   </div>
 
   <!-- ------------------------------------------------------------- -->
-  <!-- MIDDLE SECTION: TRACK MAP (LEFT) & LAP HISTORY / LOGS (RIGHT) -->
+  <!-- MIDDLE SECTION: TRACK MAP (LEFT) & YOUTUBE STREAM (RIGHT)     -->
   <!-- ------------------------------------------------------------- -->
   <div class="live-session-grid">
     
-    <!-- LEFT COLUMN: Track Map & Live Stream Tabs -->
+    <!-- LEFT COLUMN: High-Resolution Satellite Map -->
     <div class="panel" style="display:flex; flex-direction:column;">
       <div class="panel-header">
-        <div class="panel-tabs">
-          <button type="button" class="panel-tab-btn active" id="tab-btn-map" onclick="switchLeftTab('map')">&#x1F5FA;&#xFE0F; Track Map</button>
-          <button type="button" class="panel-tab-btn" id="tab-btn-yt" onclick="switchLeftTab('yt')">&#x1F4FA; Live Stream</button>
-        </div>
+        <span class="panel-title">&#x1F5FA;&#xFE0F; Sonoma Raceway Track Map</span>
+        <span class="panel-badge">2.54-Mile Full Carousel &bull; Locked</span>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <!-- RIGHT COLUMN: Embedded YouTube Live Stream -->
+    <div class="panel" style="display:flex; flex-direction:column;">
+      <div class="panel-header">
+        <span class="panel-title">&#x1F4FA; Live Stream</span>
         <div style="display:flex; align-items:center; gap:6px;">
-          <span class="panel-badge" id="left-panel-badge">2.54-Mile Full Carousel &bull; Locked</span>
+          <span class="panel-badge">YouTube Live</span>
           <button type="button" class="panel-badge" id="yt-change-btn" style="display:none; cursor:pointer;" onclick="resetYouTubeStream()">Change URL</button>
         </div>
       </div>
-      <div id="map"></div>
       <div id="yt-panel">
         <div class="yt-setup-box" id="yt-setup-box">
           <div class="yt-setup-title">&#x1F4FA; Embed YouTube Live Stream</div>
@@ -1158,46 +1136,48 @@
       </div>
     </div>
 
-    <!-- RIGHT COLUMN: Laps Database & Logbook -->
-    <div style="display:flex; flex-direction:column; gap:10px;">
-      
-      <!-- Lap Times Table -->
-      <div class="panel" style="flex:1;">
-        <div class="panel-header">
-          <span class="panel-title">&#x23F1;&#xFE0F; Lap History (<span id="table-lap-count">0</span>)</span>
-          <button type="button" class="panel-badge" style="cursor:pointer;" onclick="exportLapsCsv()">Export CSV</button>
-        </div>
-        <div class="table-container">
-          <table class="lap-table">
-            <thead>
-              <tr>
-                <th>Lap</th>
-                <th>Driver</th>
-                <th>Time</th>
-                <th>Top MPH</th>
-                <th>Fuel Used</th>
-              </tr>
-            </thead>
-            <tbody id="lap-table-body">
-              <tr><td colspan="5" style="text-align:center; color:#94a3b8; font-family:var(--font-lotr); padding:16px;">Automated GPS timing armed.<br>Waiting for car to complete Lap 1...</td></tr>
-            </tbody>
-          </table>
+  </div>
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- BOTTOM SECTION: LAP HISTORY (LEFT) & PIT WALL LOG (RIGHT)     -->
+  <!-- ------------------------------------------------------------- -->
+  <div class="bottom-logs-grid">
+
+    <!-- Lap Times Table -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">&#x23F1;&#xFE0F; Lap History (<span id="table-lap-count">0</span>)</span>
+        <button type="button" class="panel-badge" style="cursor:pointer;" onclick="exportLapsCsv()">Export CSV</button>
+      </div>
+      <div class="table-container">
+        <table class="lap-table">
+          <thead>
+            <tr>
+              <th>Lap</th>
+              <th>Driver</th>
+              <th>Time</th>
+              <th>Top MPH</th>
+              <th>Fuel Used</th>
+            </tr>
+          </thead>
+          <tbody id="lap-table-body">
+            <tr><td colspan="5" style="text-align:center; color:#94a3b8; font-family:var(--font-lotr); padding:16px;">Automated GPS timing armed.<br>Waiting for car to complete Lap 1...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Team Race Logbook -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">&#x1F4CB; Pit Wall Event Log</span>
+      </div>
+      <div class="log-list" id="log-list">
+        <div class="log-row">
+          <span class="log-time">[START]</span>
+          <span class="log-msg">Sonoma 24 Hours of Lemons Pit Wall armed and ready.</span>
         </div>
       </div>
-
-      <!-- Team Race Logbook -->
-      <div class="panel">
-        <div class="panel-header">
-          <span class="panel-title">&#x1F4CB; Pit Wall Event Log</span>
-        </div>
-        <div class="log-list" id="log-list">
-          <div class="log-row">
-            <span class="log-time">[START]</span>
-            <span class="log-msg">Sonoma 24 Hours of Lemons Pit Wall armed and ready.</span>
-          </div>
-        </div>
-      </div>
-
     </div>
 
   </div>
@@ -1363,8 +1343,7 @@
       } catch (e) {}
     }
 
-    // --- LEFT PANEL TABS: TRACK MAP / YOUTUBE STREAM ---
-    let activeLeftTab = "map";
+    // --- YOUTUBE LIVE STREAM EMBEDDER ---
     let savedYtUrl = localStorage.getItem("pitwall_yt_url") || "";
 
     function extractYouTubeId(raw) {
@@ -1385,38 +1364,6 @@
       return null;
     }
 
-    function switchLeftTab(tab) {
-      activeLeftTab = tab === "yt" ? "yt" : "map";
-      const mapEl = document.getElementById("map");
-      const ytEl = document.getElementById("yt-panel");
-      const btnMap = document.getElementById("tab-btn-map");
-      const btnYt = document.getElementById("tab-btn-yt");
-      const badge = document.getElementById("left-panel-badge");
-      const changeBtn = document.getElementById("yt-change-btn");
-
-      if (btnMap) btnMap.classList.toggle("active", activeLeftTab === "map");
-      if (btnYt) btnYt.classList.toggle("active", activeLeftTab === "yt");
-
-      if (activeLeftTab === "map") {
-        if (mapEl) mapEl.style.display = "block";
-        if (ytEl) ytEl.classList.remove("active");
-        if (badge) badge.textContent = "2.54-Mile Full Carousel • Locked";
-        if (changeBtn) changeBtn.style.display = "none";
-        if (map) {
-          setTimeout(() => {
-            map.invalidateSize();
-            if (trackBoundsRef) map.fitBounds(trackBoundsRef, { padding: [16, 16], animate: false });
-          }, 50);
-        }
-      } else {
-        if (mapEl) mapEl.style.display = "none";
-        if (ytEl) ytEl.classList.add("active");
-        if (badge) badge.textContent = "YouTube Live";
-        const playerWrap = document.getElementById("yt-player-wrap");
-        if (changeBtn) changeBtn.style.display = (playerWrap && playerWrap.style.display === "flex") ? "inline-block" : "none";
-      }
-    }
-
     function spawnYouTubePlayer(videoId) {
       const setupBox = document.getElementById("yt-setup-box");
       const playerWrap = document.getElementById("yt-player-wrap");
@@ -1426,7 +1373,7 @@
       playerWrap.innerHTML = `<iframe class="yt-player-frame" src="https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
       playerWrap.style.display = "flex";
       if (setupBox) setupBox.style.display = "none";
-      if (changeBtn && activeLeftTab === "yt") changeBtn.style.display = "inline-block";
+      if (changeBtn) changeBtn.style.display = "inline-block";
     }
 
     function loadYouTubeStream() {
