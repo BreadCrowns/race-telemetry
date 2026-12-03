@@ -16,8 +16,8 @@
     :root {
       --accent: #f97316;
       --accent-glow: rgba(249, 115, 22, 0.45);
-      --glass-bg: rgba(10, 15, 29, 0.90);
-      --glass-border: rgba(255, 255, 255, 0.16);
+      --glass-bg: rgba(10, 15, 29, 0.92);
+      --glass-border: rgba(255, 255, 255, 0.18);
       --green: #22c55e;
       --yellow: #eab308;
       --red: #ef4444;
@@ -39,13 +39,13 @@
       justify-content: flex-start;
       padding: 0;
       margin: 0;
+      -webkit-font-smoothing: antialiased;
+      text-rendering: geometricPrecision;
     }
 
     .telemetry-scale-wrapper {
       display: inline-flex;
-      transform-origin: center left;
       padding: 4px;
-      transition: transform 0.05s ease-out;
     }
 
     .interactive {
@@ -53,11 +53,9 @@
       cursor: pointer;
     }
 
-    /* Common Glass Card Styling */
+    /* Common Glass Card Styling (no backdrop-filter to keep CEF transparent layer razor sharp) */
     .glass-panel {
       background: var(--glass-bg);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--glass-border);
       border-radius: 10px;
       box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
@@ -1091,13 +1089,13 @@
 
       const urlScale = parseFloat(urlParams.get("scale"));
       if (!isNaN(urlScale) && urlScale > 0) {
-        scaleWrapper.style.transform = `scale(${urlScale})`;
+        scaleWrapper.style.zoom = `${urlScale}`;
         return;
       }
 
-      scaleWrapper.style.transform = "none";
-      const natW = combinedPillCard.offsetWidth || 485;
-      const natH = combinedPillCard.offsetHeight || 62;
+      scaleWrapper.style.zoom = "1";
+      const natW = scaleWrapper.offsetWidth || combinedPillCard.offsetWidth || 485;
+      const natH = scaleWrapper.offsetHeight || combinedPillCard.offsetHeight || 70;
 
       const availW = window.innerWidth || natW;
       const availH = window.innerHeight || natH;
@@ -1106,7 +1104,7 @@
         const scaleX = availW / natW;
         const scaleY = availH / natH;
         const scale = Math.min(scaleX, scaleY);
-        scaleWrapper.style.transform = `scale(${scale.toFixed(4)})`;
+        scaleWrapper.style.zoom = `${scale.toFixed(4)}`;
       }
     }
 
