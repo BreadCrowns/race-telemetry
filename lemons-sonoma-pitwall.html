@@ -992,7 +992,7 @@
       <div class="hero-val-huge" id="val-speed">0 <span class="hero-unit">MPH</span></div>
       <div class="hero-sub-text">
         <span>Total Run: <strong id="val-miles" style="color:#fff; font-family:var(--font-mono);">0.0</strong> mi</span>
-        <span style="color:#22c55e;">&#x25CF; GPS BEACON LIVE</span>
+        <span id="card-gps-status" style="color:#94a3b8;">&#x25CF; GPS SEARCHING</span>
       </div>
     </div>
 
@@ -2048,10 +2048,19 @@
       const ts = Number(telem.lastGpsTimestamp || telem.deviceTimestamp || (telem.tst ? telem.tst * 1000 : 0) || Date.now());
 
       if (rawLat && rawLon && !isNaN(rawLat) && !isNaN(rawLon) && Number(rawLat) !== 0 && Number(rawLon) !== 0) {
+        const nextLat = Number(rawLat);
+        const nextLon = Number(rawLon);
+        const isNewFix = (ts > 0 && ts !== lastGpsFixTimestamp) || nextLat !== latestGpsLat || nextLon !== latestGpsLon;
+
+        if (lastGpsFixTimestamp !== 0 && isNewFix) {
+          lastGpsPacketWallTime = Date.now();
+        } else if (lastGpsFixTimestamp === 0 && ts > 0 && (Date.now() - ts) < 5000) {
+          lastGpsPacketWallTime = ts;
+        }
+
         lastGpsFixTimestamp = ts;
-        lastGpsPacketWallTime = Date.now();
-        latestGpsLat = Number(rawLat);
-        latestGpsLon = Number(rawLon);
+        latestGpsLat = nextLat;
+        latestGpsLon = nextLon;
         latestGpsAcc = accNum;
 
         if (map && typeof L !== "undefined") {
@@ -2061,7 +2070,7 @@
           } else {
             carMarker.setLatLng(pos);
           }
-          if (pathLine) {
+          if (pathLine && isNewFix) {
             pathLine.addLatLng(pos);
             if (pathLine.getLatLngs().length > 300) {
               pathLine.setLatLngs(pathLine.getLatLngs().slice(-300));
@@ -2069,8 +2078,10 @@
           }
         }
 
-        // Pass to automated timing loop
-        evaluateAutomatedGpsTiming(latestGpsLat, latestGpsLon, calcMph, ts);
+        // Pass to automated timing loop only on fresh fixes
+        if (isNewFix) {
+          evaluateAutomatedGpsTiming(latestGpsLat, latestGpsLon, calcMph, ts);
+        }
       }
 
       checkGpsWatchdog();
@@ -2112,36 +2123,69 @@
     fetchTelemetryFallback();
     setInterval(fetchTelemetryFallback, 2000);
 
-    // --- 3. CONTINUOUS GPS WATCHDOG (GREEN < 3.5s, YELLOW < 7.5s, RED > 7.5s) ---
+    // --- 3. CONTINUOUS GPS WATCHDOG (GREEN < 5s, YELLOW < 12s, RED > 12s) ---
+    function formatAgeShort(ms) {
+      const sec = Math.max(0, Math.round(ms / 1000));
+      if (sec < 60) return `${sec}s ago`;
+      const min = Math.round(sec / 60);
+      if (min < 60) return `${min}m ago`;
+      const hr = Math.round(min / 60);
+      return `${hr}h ago`;
+    }
+
     function checkGpsWatchdog() {
       const now = Date.now();
+      const cardGps = document.getElementById("card-gps-status");
+
       if (!lastGpsFixTimestamp && !lastGpsPacketWallTime) {
         gpsBeacon.className = "status-beacon";
         gpsStatusText.textContent = "GPS FEED SEARCHING";
         gpsPing.textContent = "--ms";
+        if (cardGps) {
+          cardGps.style.color = "#94a3b8";
+          cardGps.textContent = "● GPS SEARCHING";
+        }
         return;
       }
 
-      const ageSincePacket = now - lastGpsPacketWallTime;
-      const ageSinceFix = now - lastGpsFixTimestamp;
-      const effectiveAge = Math.min(ageSincePacket, ageSinceFix);
+      const ageMs = lastGpsPacketWallTime > 0
+        ? Math.max(0, now - lastGpsPacketWallTime)
+        : Math.max(0, now - lastGpsFixTimestamp);
 
-      if (effectiveAge < 3500) {
+      const distFromTrackKm = (latestGpsLat && latestGpsLon)
+        ? getDistanceMeters(latestGpsLat, latestGpsLon, SONOMA_CONFIG.center[0], SONOMA_CONFIG.center[1]) / 1000
+        : 0;
+      const offSiteTag = distFromTrackKm > 5 ? " (OFF-SITE)" : "";
+
+      if (ageMs < 5000) {
         gpsBeacon.className = "status-beacon online";
-        gpsStatusText.textContent = `GPS LIVE ±${latestGpsAcc}m`;
-        gpsPing.textContent = `${effectiveAge}ms`;
+        gpsStatusText.textContent = `GPS LIVE ±${latestGpsAcc}m${offSiteTag}`;
+        gpsPing.textContent = `${ageMs}ms`;
         gpsPing.style.color = "#4ade80";
-      } else if (effectiveAge < 7500) {
-        const lagSec = Math.round(effectiveAge / 1000);
+        if (cardGps) {
+          cardGps.style.color = "#22c55e";
+          cardGps.textContent = `● GPS LIVE${offSiteTag}`;
+        }
+      } else if (ageMs < 12000) {
+        const lagSec = Math.round(ageMs / 1000);
         gpsBeacon.className = "status-beacon warning";
         gpsStatusText.textContent = `GPS DELAY (${lagSec}s)`;
-        gpsPing.textContent = `${effectiveAge}ms`;
+        gpsPing.textContent = `${lagSec}s`;
         gpsPing.style.color = "#facc15";
+        if (cardGps) {
+          cardGps.style.color = "#eab308";
+          cardGps.textContent = `● GPS DELAY (${lagSec}s)`;
+        }
       } else {
+        const ago = formatAgeShort(ageMs);
         gpsBeacon.className = "status-beacon";
-        gpsStatusText.textContent = "GPS OFFLINE";
-        gpsPing.textContent = "OFFLINE";
+        gpsStatusText.textContent = `GPS OFFLINE (${ago})`;
+        gpsPing.textContent = "STALE";
         gpsPing.style.color = "#f87171";
+        if (cardGps) {
+          cardGps.style.color = "#ef4444";
+          cardGps.textContent = `● GPS OFFLINE (${ago})`;
+        }
       }
     }
     setInterval(checkGpsWatchdog, 500);
