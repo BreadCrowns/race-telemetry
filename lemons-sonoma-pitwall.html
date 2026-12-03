@@ -4,14 +4,15 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
   <title>Pit Wall Command Center - Sonoma 24 Hours of Lemons</title>
+  <link rel="icon" href="data:," />
   
   <!-- Google Fonts: Cinzel & JetBrains Mono for LOTR motorsport aesthetic -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Cinzel+Decorative:wght@700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
 
-  <!-- Leaflet CSS for Track Map -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
+  <!-- Leaflet CSS for Track Map (vendored locally to prevent CDN/adblock issues) -->
+  <link rel="stylesheet" href="./vendor/leaflet.css" />
 
   <style>
     * {
@@ -941,15 +942,16 @@
 
   </div>
 
-  <!-- Leaflet JS for Map (primary jsDelivr + fallback unpkg) -->
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+  <!-- Leaflet JS for Map (vendored locally to prevent CDN/adblock issues) -->
+  <script src="./vendor/leaflet.js"></script>
 
-  <!-- Firebase SDKs -->
+  <!-- Firebase SDKs (with automatic REST fallback if blocked by browser extensions) -->
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 
   <script>
-    // --- FIREBASE CONFIGURATION ---
+    // --- FIREBASE CONFIGURATION (SDK + REST FALLBACK) ---
+    const FIREBASE_DB_BASE = "https://fiero-telemetry-default-rtdb.firebaseio.com/raceTelemetry";
     const firebaseConfig = {
       apiKey: "AIzaSyCC4JUzjr5lk9zaT78wwZ1RcjUguP5Q70s",
       authDomain: "fiero-telemetry.firebaseapp.com",
@@ -959,8 +961,37 @@
       messagingSenderId: "183922450878",
       appId: "1:183922450878:web:5faabfd6d163f1c6c119ef"
     };
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database().ref("raceTelemetry");
+
+    let db = null;
+    if (typeof firebase !== "undefined") {
+      try {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database().ref("raceTelemetry");
+      } catch (err) {
+        console.warn("Firebase SDK init failed, using REST fallback:", err);
+        db = null;
+      }
+    } else {
+      console.warn("Firebase SDK blocked or unavailable; using Firebase REST API.");
+    }
+
+    function dbWrite(method, subPath, payload) {
+      if (db) {
+        const target = subPath ? db.child(subPath) : db;
+        if (method === "PATCH") return target.update(payload);
+        if (method === "PUT") return target.set(payload);
+        if (method === "POST") return target.push(payload);
+      }
+      const url = subPath ? `${FIREBASE_DB_BASE}/${subPath}.json` : `${FIREBASE_DB_BASE}.json`;
+      return fetch(url, {
+        method: method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      }).then(res => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      });
+    }
 
     // --- SONOMA RACEWAY FIXED DEFINITION ---
         // --- SONOMA RACEWAY FIXED DEFINITION (24 HOURS OF LEMONS LAYOUT) ---
@@ -1216,7 +1247,7 @@
         carState: normalized
       };
 
-      db.update(payload)
+      dbWrite("PATCH", "", payload)
         .then(() => {
           addLogEntry(stateLabels[normalized]);
         })
@@ -1224,7 +1255,7 @@
           console.error("Firebase car state update failed:", err);
         });
 
-      db.child("autox").update(payload);
+      dbWrite("PATCH", "autox", payload).catch(() => {});
     }
 
     // --- ACTION 1: CURRENT STATUS TEXT BOX (INDEPENDENT) ---
@@ -1245,7 +1276,7 @@
         statusUpdatedAt: Date.now()
       };
 
-      db.update(payload)
+      dbWrite("PATCH", "", payload)
         .then(() => {
           addLogEntry(`✅ Status updated on Firebase: "${text}"`);
         })
@@ -1254,11 +1285,11 @@
           addLogEntry(`⚠️ Firebase status error: ${err.message}`);
         });
 
-      db.child("autox").update({
+      dbWrite("PATCH", "autox", {
         notes: text,
         statusText: text,
         status: text
-      });
+      }).catch(() => {});
 
       playChime(659.25, 0.15);
     }
@@ -1269,17 +1300,17 @@
       statusInput.value = "";
       localStorage.removeItem("pitwall_status_text");
 
-      db.update({
+      dbWrite("PATCH", "", {
         statusText: "",
         notes: "",
         status: "",
         statusUpdatedAt: Date.now()
-      });
-      db.child("autox").update({
+      }).catch(() => {});
+      dbWrite("PATCH", "autox", {
         notes: "",
         statusText: "",
         status: ""
-      });
+      }).catch(() => {});
 
       addLogEntry(`💬 Status cleared`);
     }
@@ -1304,8 +1335,8 @@
       updateDriverUI();
 
       // Update Firebase (instantly updates driver name on live YouTube HUD)
-      db.update({ driver: name, stintStartTime: Date.now() });
-      db.child("autox").update({ driver: name });
+      dbWrite("PATCH", "", { driver: name, stintStartTime: Date.now() }).catch(() => {});
+      dbWrite("PATCH", "autox", { driver: name }).catch(() => {});
 
       playChime(880, 0.25);
     }
@@ -1355,14 +1386,14 @@
       addLogEntry(`⛽ Pit Refuel: Added ${added.toFixed(1)} Gal to full. Measured burn: ${measuredGalPerLap.toFixed(2)} gal/lap (${measuredMpg.toFixed(1)} MPG).`);
 
       // Sync to Firebase
-      db.child("fuel").set({
+      dbWrite("PUT", "fuel", {
         tankCapacity: TANK_CAPACITY,
         currentFuel: currentFuelGal,
         galPerLap: measuredGalPerLap,
         mpg: measuredMpg,
         lastAdded: added,
         updatedAt: Date.now()
-      });
+      }).catch(() => {});
 
       playChime(523.25, 0.3);
     }
@@ -1441,7 +1472,7 @@
       lapMaxSpeed = 0;
       lapSpeedSum = 0;
       lapSpeedCount = 0;
-      db.update({ lapStartTime: now });
+      dbWrite("PATCH", "", { lapStartTime: now }).catch(() => {});
     }
 
     function finishAutomatedLap(lapTimeMs, now) {
@@ -1491,8 +1522,8 @@
       addLogEntry(`🏁 Lap #${record.lapNum} finished by ${activeDriver}: ${record.timeFormatted} (${topMph} MPH max)`);
 
       // Push to Firebase for Streamlabs live HUD & all team devices
-      db.child("laps").push(record);
-      db.update({
+      dbWrite("POST", "laps", record).catch(() => {});
+      dbWrite("PATCH", "", {
         lastLapTimeMs: lapTimeMs,
         lastLapFormatted: record.timeFormatted,
         bestLapTimeMs: bestLapTimeMs,
@@ -1501,10 +1532,10 @@
         driver: activeDriver,
         lapStartTime: now,
         totalMiles: Number(totalMiles.toFixed(1))
-      });
-      db.child("fuel").update({
+      }).catch(() => {});
+      dbWrite("PATCH", "fuel", {
         currentFuel: Number(currentFuelGal.toFixed(2))
-      });
+      }).catch(() => {});
     }
 
     function formatTimeMs(ms) {
@@ -1802,16 +1833,18 @@
     }
 
     // --- 1. REALTIME WEBSOCKET LISTENER ---
-    db.on("value", (snap) => {
-      ingestTelemetryRoot(snap.val());
-    }, (err) => {
-      console.error("Firebase DB read error:", err);
-      gpsBeacon.className = "status-beacon";
-      gpsStatusText.textContent = "GPS AUTH ERROR";
-      gpsPing.textContent = "ERR";
-    });
+    if (db) {
+      db.on("value", (snap) => {
+        ingestTelemetryRoot(snap.val());
+      }, (err) => {
+        console.error("Firebase DB read error:", err);
+        gpsBeacon.className = "status-beacon";
+        gpsStatusText.textContent = "GPS AUTH ERROR";
+        gpsPing.textContent = "ERR";
+      });
+    }
 
-    // --- 2. HTTP REST POLLING FALLBACK (BYPASSES WEBSOCKET SLEEP IN MOBILE/BACKGROUND) ---
+    // --- 2. HTTP REST POLLING FALLBACK (BYPASSES WEBSOCKET SLEEP & BLOCKED SDK) ---
     const FIREBASE_REST_URL = "https://fiero-telemetry-default-rtdb.firebaseio.com/raceTelemetry.json";
     let isFetchingFallback = false;
     async function fetchTelemetryFallback() {
@@ -1828,6 +1861,7 @@
         isFetchingFallback = false;
       }
     }
+    fetchTelemetryFallback();
     setInterval(fetchTelemetryFallback, 2000);
 
     // --- 3. CONTINUOUS GPS WATCHDOG (GREEN < 3.5s, YELLOW < 7.5s, RED > 7.5s) ---
