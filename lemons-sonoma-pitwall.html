@@ -905,7 +905,6 @@
       <div class="watchdog-pill">
         <div class="status-beacon" id="gps-beacon"></div>
         <span id="gps-status-text">GPS FEED SEARCHING</span>
-        <span style="color:var(--accent-bright);" id="gps-ping">--ms</span>
       </div>
     </div>
   </header>
@@ -1197,7 +1196,6 @@
     // --- DOM REFERENCES ---
     const gpsBeacon = document.getElementById("gps-beacon");
     const gpsStatusText = document.getElementById("gps-status-text");
-    const gpsPing = document.getElementById("gps-ping");
 
     const statusInput = document.getElementById("status-input");
     const liveStatusText = document.getElementById("live-status-text");
@@ -2099,7 +2097,6 @@
         console.error("Firebase DB read error:", err);
         gpsBeacon.className = "status-beacon";
         gpsStatusText.textContent = "GPS AUTH ERROR";
-        gpsPing.textContent = "ERR";
       });
     }
 
@@ -2140,7 +2137,6 @@
       if (!lastGpsFixTimestamp && !lastGpsPacketWallTime) {
         gpsBeacon.className = "status-beacon";
         gpsStatusText.textContent = "GPS FEED SEARCHING";
-        gpsPing.textContent = "--ms";
         if (cardGps) {
           cardGps.style.color = "#94a3b8";
           cardGps.textContent = "● GPS SEARCHING";
@@ -2160,8 +2156,6 @@
       if (ageMs < 5000) {
         gpsBeacon.className = "status-beacon online";
         gpsStatusText.textContent = `GPS LIVE ±${latestGpsAcc}m${offSiteTag}`;
-        gpsPing.textContent = `${ageMs}ms`;
-        gpsPing.style.color = "#4ade80";
         if (cardGps) {
           cardGps.style.color = "#22c55e";
           cardGps.textContent = `● GPS LIVE${offSiteTag}`;
@@ -2170,8 +2164,6 @@
         const lagSec = Math.round(ageMs / 1000);
         gpsBeacon.className = "status-beacon warning";
         gpsStatusText.textContent = `GPS DELAY (${lagSec}s)`;
-        gpsPing.textContent = `${lagSec}s`;
-        gpsPing.style.color = "#facc15";
         if (cardGps) {
           cardGps.style.color = "#eab308";
           cardGps.textContent = `● GPS DELAY (${lagSec}s)`;
@@ -2180,8 +2172,6 @@
         const ago = formatAgeShort(ageMs);
         gpsBeacon.className = "status-beacon";
         gpsStatusText.textContent = `GPS OFFLINE (${ago})`;
-        gpsPing.textContent = "STALE";
-        gpsPing.style.color = "#f87171";
         if (cardGps) {
           cardGps.style.color = "#ef4444";
           cardGps.textContent = `● GPS OFFLINE (${ago})`;
