@@ -1501,6 +1501,9 @@
 
       try {
         map = L.map("map", {
+          zoomSnap: 0.25,
+          zoomDelta: 0.25,
+          wheelPxPerZoomLevel: 180,
           zoomControl: false,
           scrollWheelZoom: false,
           doubleClickZoom: false,
