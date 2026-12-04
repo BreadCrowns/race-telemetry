@@ -1146,6 +1146,7 @@
           <button type="button" class="panel-badge" id="btn-map-lock" style="cursor:pointer;" onclick="toggleMapLock()" title="Toggle map zoom & pan">&#x1F512; Locked</button>
           <button type="button" class="panel-badge" style="cursor:pointer;" onclick="centerMapOnTrack()" title="Reset view to Sonoma Raceway">&#x1F3AF; Track</button>
           <button type="button" class="panel-badge" style="cursor:pointer;" onclick="centerMapOnCar()" title="Center map on live car GPS">&#x1F4CD; Car</button>
+          <button type="button" class="panel-badge" id="btn-car-icon-toggle" style="cursor:pointer;" onclick="toggleCarIcon()" title="Switch between #901 car icon and blue dot">&#x1F3CE;&#xFE0F; Car Icon: ON</button>
         </div>
       </div>
       <div id="map"></div>
@@ -1658,19 +1659,50 @@
           });
         });
 
-        // Car GPS Marker & Live Breadcrumb Trail
-        carIcon = L.divIcon({
-          className: 'custom-car-marker',
-          html: '<div style="background:#22c55e; width:14px; height:14px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 14px #22c55e;"></div>',
-          iconSize: [14, 14],
-          iconAnchor: [7, 7]
-        });
+        // Car GPS Marker & Live Breadcrumb Trail (Toggleable #901 Car Icon vs Blue Dot)
+        carIcon = createCarMarkerIcon(useCarIcon);
         pathLine = L.polyline([], { color: '#38bdf8', weight: 4, opacity: 0.85 }).addTo(map);
       } catch (err) {
         console.error("Map initialization failed:", err);
       }
     }
 
+    let useCarIcon = localStorage.getItem("pitwall_use_car_icon") !== "false";
+
+    function createCarMarkerIcon(useCar) {
+      if (useCar) {
+        return L.divIcon({
+          className: 'custom-car-marker',
+          html: '<img src="./assets/car-901-icon.png" alt="#901" style="width:44px; height:19px; display:block; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.85));" />',
+          iconSize: [44, 19],
+          iconAnchor: [22, 10]
+        });
+      }
+      return L.divIcon({
+        className: 'custom-car-marker',
+        html: '<div style="background:#38bdf8; width:14px; height:14px; border-radius:50%; border:2px solid #ffffff; box-shadow:0 0 12px #38bdf8;"></div>',
+        iconSize: [14, 14],
+        iconAnchor: [7, 7]
+      });
+    }
+
+    function applyCarIconMode(useCar) {
+      useCarIcon = !!useCar;
+      localStorage.setItem("pitwall_use_car_icon", useCarIcon ? "true" : "false");
+      carIcon = createCarMarkerIcon(useCarIcon);
+      if (carMarker) carMarker.setIcon(carIcon);
+      const btn = document.getElementById("btn-car-icon-toggle");
+      if (btn) {
+        btn.innerHTML = useCarIcon ? "&#x1F3CE;&#xFE0F; Car Icon: ON" : "&#x1F535; Blue Dot";
+      }
+    }
+
+    function toggleCarIcon() {
+      applyCarIconMode(!useCarIcon);
+      dbWrite("PATCH", "", { useCarIcon: useCarIcon }).catch(() => {});
+    }
+
+    applyCarIconMode(useCarIcon);
     initTrackMap();
 
     // --- CAR STATUS CONTROL: ON TRACK / IN PITS / PENALTY ---
@@ -2221,6 +2253,13 @@
             if (ytInput) ytInput.value = savedYtUrl;
             spawnYouTubePlayer(ytId);
           }
+        }
+      }
+
+      if (root.useCarIcon !== undefined) {
+        const incomingCarIcon = root.useCarIcon === true || root.useCarIcon === "true";
+        if (incomingCarIcon !== useCarIcon) {
+          applyCarIconMode(incomingCarIcon);
         }
       }
 
