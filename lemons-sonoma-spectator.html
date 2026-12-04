@@ -1164,6 +1164,7 @@
       center: [38.162635, -122.457645],
       zoom: 16,
       startGate: { lat: 38.161528, lon: -122.454722 }, // Exact Start/Finish on front straight
+      startFinishLine: [[38.16164, -122.45458], [38.16125, -122.45505]], // Track + Pit Lane Start/Finish geofence line
       lapLengthMiles: 2.544,
       triggerRadiusMeters: 25,
       minLapTimeMs: 45000 // 45s debounce to prevent double-counting Start/Finish line
@@ -1522,6 +1523,26 @@
         window.addEventListener("resize", () => {
           if (map && mapLocked) map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
         });
+
+        // Extended Start/Finish Line + Pit Lane Geofence visual
+        if (SONOMA_CONFIG.startFinishLine) {
+          L.polyline(SONOMA_CONFIG.startFinishLine, {
+            color: "#22c55e",
+            weight: 18,
+            opacity: 0.18,
+            lineCap: "round"
+          }).addTo(map);
+          L.polyline(SONOMA_CONFIG.startFinishLine, {
+            color: "#22c55e",
+            weight: 3.5,
+            opacity: 0.95,
+            dashArray: "6, 4"
+          }).addTo(map).bindTooltip("Start / Finish & Pit Geofence Line", {
+            permanent: false,
+            direction: "top",
+            className: "gate-tooltip"
+          });
+        }
 
         // Gate Circles & Center Markers with Tooltips
         SONOMA_GATES.forEach(gate => {

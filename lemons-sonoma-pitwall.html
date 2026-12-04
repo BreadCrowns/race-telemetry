@@ -1296,6 +1296,7 @@
       center: [38.162635, -122.457645],
       zoom: 16,
       startGate: { lat: 38.161528, lon: -122.454722 }, // Exact Start/Finish on front straight
+      startFinishLine: [[38.16164, -122.45458], [38.16125, -122.45505]], // Track + Pit Lane Start/Finish geofence line
       lapLengthMiles: 2.544,
       triggerRadiusMeters: 25,
       minLapTimeMs: 45000 // 45s debounce to prevent double-counting Start/Finish line
@@ -1638,6 +1639,26 @@
           if (map && mapLocked) map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
         });
 
+        // Extended Start/Finish Line + Pit Lane Geofence visual
+        if (SONOMA_CONFIG.startFinishLine) {
+          L.polyline(SONOMA_CONFIG.startFinishLine, {
+            color: "#22c55e",
+            weight: 18,
+            opacity: 0.18,
+            lineCap: "round"
+          }).addTo(map);
+          L.polyline(SONOMA_CONFIG.startFinishLine, {
+            color: "#22c55e",
+            weight: 3.5,
+            opacity: 0.95,
+            dashArray: "6, 4"
+          }).addTo(map).bindTooltip("Start / Finish & Pit Geofence Line", {
+            permanent: false,
+            direction: "top",
+            className: "gate-tooltip"
+          });
+        }
+
         // Gate Circles & Center Markers with Tooltips
         SONOMA_GATES.forEach(gate => {
           L.circle([gate.lat, gate.lon], {
@@ -1816,14 +1837,9 @@
       const nearPaddock = distPitMid <= 400;
 
       if (carState === "track") {
-        // Detect pit entry or stopped car in pit/paddock
-        if ((inPitCorridor && speedMph <= 30) || (nearPaddock && speedMph < 3)) {
-          if (!pitSlowSinceMs) pitSlowSinceMs = now;
-          if ((now - pitSlowSinceMs) >= 6000) {
-            setCarState("pit", true);
-          }
-        } else {
-          pitSlowSinceMs = 0;
+        // As soon as car is seen in pit area, stop timer and display IN PITS immediately
+        if ((inPitCorridor && speedMph <= 32) || (nearPaddock && speedMph < 3)) {
+          setCarState("pit", true);
         }
       } else {
         // Auto switch back On Track when car exits pit lane or accelerates to racing speed
@@ -2049,6 +2065,20 @@
       return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
+    function getDistanceToSegmentMeters(lat, lon, p1, p2) {
+      const cosLat = Math.cos(lat * Math.PI / 180);
+      const ax = p1[1] * cosLat, ay = p1[0];
+      const bx = p2[1] * cosLat, by = p2[0];
+      const px = lon * cosLat, py = lat;
+      const dx = bx - ax, dy = by - ay;
+      const lenSq = dx * dx + dy * dy;
+      let t = lenSq > 0 ? ((px - ax) * dx + (py - ay) * dy) / lenSq : 0;
+      t = Math.max(0, Math.min(1, t));
+      const projLat = ay + t * dy;
+      const projLon = (ax + t * dx) / cosLat;
+      return getDistanceMeters(lat, lon, projLat, projLon);
+    }
+
     function evaluateAutomatedGpsTiming(lat, lon, speedMph, pointTime) {
       if (carState !== "track") return;
       const now = pointTime || Date.now();
@@ -2081,8 +2111,10 @@
         }
       }
 
-      // Check crossing Start/Finish Line (or Pit Lane exit / Sector 1 when starting an out-lap)
-      const distToLine = getDistanceMeters(lat, lon, SONOMA_CONFIG.startGate.lat, SONOMA_CONFIG.startGate.lon);
+      // Check crossing Start/Finish Line (extended into Pit Lane) or Pit Exit / Sector 1 when starting out-lap
+      const distToLine = SONOMA_CONFIG.startFinishLine
+        ? getDistanceToSegmentMeters(lat, lon, SONOMA_CONFIG.startFinishLine[0], SONOMA_CONFIG.startFinishLine[1])
+        : getDistanceMeters(lat, lon, SONOMA_CONFIG.startGate.lat, SONOMA_CONFIG.startGate.lon);
       const distToPitExit = getDistanceMeters(lat, lon, 38.16199, -122.45763);
 
       if (!timingRunning) {
