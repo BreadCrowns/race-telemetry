@@ -52,27 +52,28 @@
     /* Google Maps Style Pulsing GPS Puck (High Contrast Satellite) */
     .gps-puck-container {
       position: relative;
-      width: 24px;
-      height: 24px;
+      width: 34px;
+      height: 34px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .gps-puck-core {
-      width: 11px;
-      height: 11px;
-      background: #38bdf8;
-      border: 2px solid #ffffff;
+      width: 16px;
+      height: 16px;
+      background: #2563eb;
+      border: 2.5px solid #ffffff;
       border-radius: 50%;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.9);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 1), 0 2px 6px rgba(0, 0, 0, 0.9);
       z-index: 2;
     }
     .gps-puck-radar {
       position: absolute;
-      width: 26px;
-      height: 26px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
-      background: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.45);
+      border: 1.5px solid rgba(125, 211, 252, 0.7);
       animation: puckPulse 1.8s infinite ease-out;
       z-index: 1;
     }
@@ -132,7 +133,7 @@
     if (urlParams.get("demo") === "1" || urlParams.get("demo") === "true") {
       isDemoMode = true;
     }
-    const initialZoom = parseFloat(urlParams.get("zoom")) || 18;
+    const initialZoom = parseFloat(urlParams.get("zoom")) || 16.25;
 
     const liveMap = L.map('live-gps-map', {
       zoomControl: false,
@@ -152,14 +153,45 @@
       maxZoom: 20
     }).addTo(liveMap);
 
+    // --- SONOMA RACEWAY ROAD COURSE GEOMETRY (OVERLAY + DEMO) ---
+    const SONOMA_COORDS = [
+      [38.16071, -122.45472], // Start/Finish
+      [38.16390, -122.45520], // Turn 1 (Uphill)
+      [38.16615, -122.45710], // Turn 2 (Crest)
+      [38.16520, -122.45930], // Turn 3 / 3a
+      [38.16270, -122.46110], // Turn 4 (Sector 1 Gate)
+      [38.16030, -122.46280], // Turn 5 (Carousel Entry)
+      [38.15740, -122.46260], // Turn 6 (Carousel Exit)
+      [38.15780, -122.45830], // Turn 7 Hairpin (Sector 2 Gate)
+      [38.16050, -122.45710], // The Chute / Turn 8
+      [38.16190, -122.45660], // Turn 9 (Esses)
+      [38.16340, -122.45600], // Turn 10
+      [38.16071, -122.45472]  // Turn 11 Hairpin into Start/Finish
+    ];
+
+    // High-contrast track outline so the circuit pops over satellite imagery
+    L.polyline(SONOMA_COORDS, {
+      color: 'rgba(0, 0, 0, 0.70)',
+      weight: 6,
+      lineCap: 'round',
+      lineJoin: 'round'
+    }).addTo(liveMap);
+
+    L.polyline(SONOMA_COORDS, {
+      color: 'rgba(255, 255, 255, 0.65)',
+      weight: 2.5,
+      lineCap: 'round',
+      lineJoin: 'round'
+    }).addTo(liveMap);
+
     // Google Maps Style Pulsing GPS Puck
     const gpsPuckIcon = L.divIcon({
       className: 'gps-puck-container',
       html: '<div class="gps-puck-radar"></div><div class="gps-puck-core"></div>',
-      iconSize: [24, 24],
-      iconAnchor: [12, 12]
+      iconSize: [34, 34],
+      iconAnchor: [17, 17]
     });
-    const carGpsMarker = L.marker([initialLat, initialLon], { icon: gpsPuckIcon }).addTo(liveMap);
+    const carGpsMarker = L.marker([initialLat, initialLon], { icon: gpsPuckIcon, zIndexOffset: 1000 }).addTo(liveMap);
 
     // GPS Breadcrumb Path
     const gpsBreadcrumbs = L.polyline([[initialLat, initialLon]], {
@@ -185,22 +217,6 @@
     }
 
     window.addEventListener('resize', refreshMapSize);
-
-    // --- SONOMA RACEWAY ROAD COURSE GEOMETRY (DEMO) ---
-    const SONOMA_COORDS = [
-      [38.16071, -122.45472], // Start/Finish
-      [38.16390, -122.45520], // Turn 1 (Uphill)
-      [38.16615, -122.45710], // Turn 2 (Crest)
-      [38.16520, -122.45930], // Turn 3 / 3a
-      [38.16270, -122.46110], // Turn 4 (Sector 1 Gate)
-      [38.16030, -122.46280], // Turn 5 (Carousel Entry)
-      [38.15740, -122.46260], // Turn 6 (Carousel Exit)
-      [38.15780, -122.45830], // Turn 7 Hairpin (Sector 2 Gate)
-      [38.16050, -122.45710], // The Chute / Turn 8
-      [38.16190, -122.45660], // Turn 9 (Esses)
-      [38.16340, -122.45600], // Turn 10
-      [38.16071, -122.45472]  // Turn 11 Hairpin into Start/Finish
-    ];
 
     // --- 60 FPS ANIMATION LOOP ---
     function render() {
@@ -302,6 +318,7 @@
         fetchTelemetryFallback();
       }
     }, 1000);
+    fetchTelemetryFallback();
 
     function handleAppWakeup() {
       if (typeof firebase !== "undefined" && firebase.database) {

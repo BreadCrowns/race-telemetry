@@ -50,27 +50,28 @@
     /* Google Maps Style Pulsing GPS Puck */
     .gps-puck-container {
       position: relative;
-      width: 24px;
-      height: 24px;
+      width: 34px;
+      height: 34px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     .gps-puck-core {
-      width: 11px;
-      height: 11px;
-      background: #38bdf8;
-      border: 2px solid #ffffff;
+      width: 16px;
+      height: 16px;
+      background: #2563eb;
+      border: 2.5px solid #ffffff;
       border-radius: 50%;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.95);
+      box-shadow: 0 0 14px rgba(56, 189, 248, 1), 0 2px 6px rgba(0, 0, 0, 0.9);
       z-index: 2;
     }
     .gps-puck-radar {
       position: absolute;
-      width: 26px;
-      height: 26px;
+      width: 34px;
+      height: 34px;
       border-radius: 50%;
-      background: rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.45);
+      border: 1.5px solid rgba(125, 211, 252, 0.7);
       animation: puckPulse 1.8s infinite ease-out;
       z-index: 1;
     }
@@ -130,7 +131,7 @@
     if (urlParams.get("demo") === "1" || urlParams.get("demo") === "true") {
       isDemoMode = true;
     }
-    const initialZoom = parseFloat(urlParams.get("zoom")) || 17.5;
+    const initialZoom = parseFloat(urlParams.get("zoom")) || 16.25;
 
     const liveMap = L.map('live-gps-map', {
       zoomControl: false,
@@ -179,10 +180,10 @@
     const gpsPuckIcon = L.divIcon({
       className: 'gps-puck-container',
       html: '<div class="gps-puck-radar"></div><div class="gps-puck-core"></div>',
-      iconSize: [24, 24],
-      iconAnchor: [12, 12]
+      iconSize: [34, 34],
+      iconAnchor: [17, 17]
     });
-    const carGpsMarker = L.marker([initialLat, initialLon], { icon: gpsPuckIcon }).addTo(liveMap);
+    const carGpsMarker = L.marker([initialLat, initialLon], { icon: gpsPuckIcon, zIndexOffset: 1000 }).addTo(liveMap);
 
     // GPS Breadcrumb Path
     const gpsBreadcrumbs = L.polyline([[initialLat, initialLon]], {
@@ -308,6 +309,7 @@
         fetchTelemetryFallback();
       }
     }, 1000);
+    fetchTelemetryFallback();
 
     function handleAppWakeup() {
       if (typeof firebase !== "undefined" && firebase.database) {
