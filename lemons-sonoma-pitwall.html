@@ -1295,9 +1295,9 @@
       name: "Sonoma Raceway (24 Hours of Lemons Full Carousel)",
       center: [38.162635, -122.457645],
       zoom: 16,
-      startGate: { lat: 38.16036, lon: -122.45316 }, // Exact Start/Finish on front straight
+      startGate: { lat: 38.161528, lon: -122.454722 }, // Exact Start/Finish on front straight
       lapLengthMiles: 2.544,
-      triggerRadiusMeters: 22,
+      triggerRadiusMeters: 25,
       minLapTimeMs: 45000 // 45s debounce to prevent double-counting Start/Finish line
     };
 
@@ -1306,7 +1306,7 @@
 
     // Four balanced sectors and key timing gates
     const SONOMA_GATES = [
-      { id: "start_finish", name: "Start / Finish Line", color: "#22c55e", lat: 38.16036, lon: -122.45316 },
+      { id: "start_finish", name: "Start / Finish Line", color: "#22c55e", lat: 38.161528, lon: -122.454722 },
       { id: "sector_1", name: "Sector 1 (Carousel Midpoint)", color: "#38bdf8", lat: 38.16284, lon: -122.46249 },
       { id: "sector_2", name: "Sector 2 (Esses Crest)", color: "#eab308", lat: 38.16486, lon: -122.45977 },
       { id: "sector_3", name: "Sector 3 (T10 Sweeper)", color: "#a855f7", lat: 38.16312, lon: -122.45521 }
@@ -1742,6 +1742,23 @@
       updateDriverUI();
       renderStintClock();
 
+      if (normalized !== "track") {
+        // Stop lap timer when entering Pits or Penalty
+        timingRunning = false;
+        currentLapStartTime = 0;
+        lapClock.textContent = "00:00.00";
+      } else if (!timingRunning) {
+        // Returning On Track from Pit Lane: start the lap timer immediately
+        timingRunning = true;
+        currentLapStartTime = now;
+        lastSectorGateTime = now;
+        currentSectorIndex = 1;
+        currentLapSectors = [null, null, null, null];
+        lapMaxSpeed = 0;
+        lapSpeedSum = 0;
+        lapSpeedCount = 0;
+      }
+
       const stateLabels = {
         track: "🏎️ Car Status: On Track",
         pit: "🅿️ Car Status: In Pits",
@@ -1754,7 +1771,8 @@
         pitState: normalized,
         carState: normalized,
         stintStartTime: stintStartTime,
-        stintPausedAt: stintPausedAt
+        stintPausedAt: stintPausedAt,
+        lapStartTime: normalized === "track" ? currentLapStartTime : 0
       };
 
       dbWrite("PATCH", "", payload)
@@ -1979,6 +1997,7 @@
     }
 
     function evaluateAutomatedGpsTiming(lat, lon, speedMph, pointTime) {
+      if (carState !== "track") return;
       const now = pointTime || Date.now();
 
       // Accumulate lap speeds
@@ -1988,12 +2007,12 @@
         lapSpeedCount++;
       }
 
+      const s1Gate = SONOMA_GATES.find(g => g.id === "sector_1");
+      const s2Gate = SONOMA_GATES.find(g => g.id === "sector_2");
+      const s3Gate = SONOMA_GATES.find(g => g.id === "sector_3");
+
       // Check 4-sector gates when a lap is running
       if (timingRunning && lastSectorGateTime > 0 && (now - lastSectorGateTime) > 5000) {
-        const s1Gate = SONOMA_GATES.find(g => g.id === "sector_1");
-        const s2Gate = SONOMA_GATES.find(g => g.id === "sector_2");
-        const s3Gate = SONOMA_GATES.find(g => g.id === "sector_3");
-
         if (currentSectorIndex === 1 && s1Gate && getDistanceMeters(lat, lon, s1Gate.lat, s1Gate.lon) <= SONOMA_CONFIG.triggerRadiusMeters) {
           currentLapSectors[0] = now - lastSectorGateTime;
           lastSectorGateTime = now;
@@ -2009,23 +2028,26 @@
         }
       }
 
-      // Check crossing Start/Finish Line
+      // Check crossing Start/Finish Line (or Pit Lane exit / Sector 1 when starting an out-lap)
       const distToLine = getDistanceMeters(lat, lon, SONOMA_CONFIG.startGate.lat, SONOMA_CONFIG.startGate.lon);
+      const distToPitExit = getDistanceMeters(lat, lon, 38.16199, -122.45763);
 
-      if (distToLine <= SONOMA_CONFIG.triggerRadiusMeters) {
-        if (!timingRunning) {
-          // Out-lap crossing: start automated timer
+      if (!timingRunning) {
+        if (distToLine <= 30) {
           startTimingLoop(now);
-          addLogEntry(`⚡ Start/Finish crossed: Lap 1 timing started.`);
-        } else if (now - currentLapStartTime > SONOMA_CONFIG.minLapTimeMs) {
-          // Completed a full lap (and Sector 4)!
-          if (currentLapSectors[0] !== null || currentLapSectors[1] !== null || currentLapSectors[2] !== null) {
-            currentLapSectors[3] = Math.max(0, now - lastSectorGateTime);
-          }
-          const lapMs = now - currentLapStartTime;
-          finishAutomatedLap(lapMs, now);
+          addLogEntry(`⚡ Start/Finish crossed: Lap timing started.`);
+        } else if (distToPitExit <= 35 || (s1Gate && getDistanceMeters(lat, lon, s1Gate.lat, s1Gate.lon) <= 30)) {
           startTimingLoop(now);
+          addLogEntry(`⚡ Pit Exit / Track Entry detected: Out-lap timing started.`);
         }
+      } else if (distToLine <= SONOMA_CONFIG.triggerRadiusMeters && (now - currentLapStartTime > SONOMA_CONFIG.minLapTimeMs)) {
+        // Completed a full lap (and Sector 4)!
+        if (currentLapSectors[0] !== null || currentLapSectors[1] !== null || currentLapSectors[2] !== null) {
+          currentLapSectors[3] = Math.max(0, now - lastSectorGateTime);
+        }
+        const lapMs = now - currentLapStartTime;
+        finishAutomatedLap(lapMs, now);
+        startTimingLoop(now);
       }
     }
 
@@ -2354,10 +2376,18 @@
         updateFuelUI();
       }
 
-      // 4. Lap Timing & Running Stopwatch from DB (exact HUD parity)
-      if (root.lapStartTime) {
+      // 4. Lap Timing & Running Stopwatch from DB (stop when in Pits or Penalty)
+      if (carState !== "track") {
+        timingRunning = false;
+        currentLapStartTime = 0;
+        lapClock.textContent = "00:00.00";
+      } else if (root.lapStartTime && Number(root.lapStartTime) > 0) {
         currentLapStartTime = Number(root.lapStartTime);
         timingRunning = true;
+      } else if (root.lapStartTime === 0) {
+        timingRunning = false;
+        currentLapStartTime = 0;
+        lapClock.textContent = "00:00.00";
       } else if (autox.startTime && autox.state === "RUNNING") {
         currentLapStartTime = Number(autox.startTime);
         timingRunning = true;
@@ -2611,7 +2641,7 @@
 
     // --- 4. 60 FPS STOPWATCH TICKER (IDENTICAL TO HUD ANIMATE LOOP) ---
     function timerTick() {
-      if (timingRunning && currentLapStartTime > 0) {
+      if (timingRunning && currentLapStartTime > 0 && carState === "track") {
         const elapsed = Math.max(0, Date.now() - currentLapStartTime);
         lapClock.textContent = formatTimeMs(elapsed);
       }

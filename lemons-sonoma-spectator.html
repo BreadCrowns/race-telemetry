@@ -1163,9 +1163,9 @@
       name: "Sonoma Raceway (24 Hours of Lemons Full Carousel)",
       center: [38.162635, -122.457645],
       zoom: 16,
-      startGate: { lat: 38.16036, lon: -122.45316 }, // Exact Start/Finish on front straight
+      startGate: { lat: 38.161528, lon: -122.454722 }, // Exact Start/Finish on front straight
       lapLengthMiles: 2.544,
-      triggerRadiusMeters: 22,
+      triggerRadiusMeters: 25,
       minLapTimeMs: 45000 // 45s debounce to prevent double-counting Start/Finish line
     };
 
@@ -1174,7 +1174,7 @@
 
     // Four balanced sectors and key timing gates
     const SONOMA_GATES = [
-      { id: "start_finish", name: "Start / Finish Line", color: "#22c55e", lat: 38.16036, lon: -122.45316 },
+      { id: "start_finish", name: "Start / Finish Line", color: "#22c55e", lat: 38.161528, lon: -122.454722 },
       { id: "sector_1", name: "Sector 1 (Carousel Midpoint)", color: "#38bdf8", lat: 38.16284, lon: -122.46249 },
       { id: "sector_2", name: "Sector 2 (Esses Crest)", color: "#eab308", lat: 38.16486, lon: -122.45977 },
       { id: "sector_3", name: "Sector 3 (T10 Sweeper)", color: "#a855f7", lat: 38.16312, lon: -122.45521 }
@@ -1901,10 +1901,18 @@
         updateFuelUI();
       }
 
-      // 4. Lap Timing & Running Stopwatch from DB (exact HUD parity)
-      if (root.lapStartTime) {
+      // 4. Lap Timing & Running Stopwatch from DB (stop when in Pits or Penalty)
+      if (carState !== "track") {
+        timingRunning = false;
+        currentLapStartTime = 0;
+        lapClock.textContent = "00:00.00";
+      } else if (root.lapStartTime && Number(root.lapStartTime) > 0) {
         currentLapStartTime = Number(root.lapStartTime);
         timingRunning = true;
+      } else if (root.lapStartTime === 0) {
+        timingRunning = false;
+        currentLapStartTime = 0;
+        lapClock.textContent = "00:00.00";
       } else if (autox.startTime && autox.state === "RUNNING") {
         currentLapStartTime = Number(autox.startTime);
         timingRunning = true;
@@ -2158,7 +2166,7 @@
 
     // --- 4. 60 FPS STOPWATCH TICKER (IDENTICAL TO HUD ANIMATE LOOP) ---
     function timerTick() {
-      if (timingRunning && currentLapStartTime > 0) {
+      if (timingRunning && currentLapStartTime > 0 && carState === "track") {
         const elapsed = Math.max(0, Date.now() - currentLapStartTime);
         lapClock.textContent = formatTimeMs(elapsed);
       }
