@@ -1354,6 +1354,25 @@
     const statusInput = document.getElementById("status-input");
     const liveStatusText = document.getElementById("live-status-text");
 
+    const LOTR_RACING_QUOTES = [
+      "One does not simply lift into Turn 1.",
+      "You shall not pass! (Especially into the Carousel.)",
+      "Show us the meaning of haste, Shadowfax.",
+      "Ride now! Ride for ruin, and the checkered flag!",
+      "What about second pit stop? Elevenses refuel?",
+      "Even the smallest Fiero can change the course of the race.",
+      "Fly, you fools! (Out of pit lane!)",
+      "The beacons of Sonoma are lit! Gondor calls for a fast lap!",
+      "Keep it secret, keep it safe — save the tires for the final stint.",
+      "A wizard is never late to his braking zone, nor is he early.",
+      "I am no ordinary backmarker — send it into Turn 11!",
+      "Still only counts as one lap!"
+    ];
+
+    function getRandomLotrRacingQuote() {
+      return LOTR_RACING_QUOTES[Math.floor(Math.random() * LOTR_RACING_QUOTES.length)];
+    }
+
     const activeDriverName = document.getElementById("active-driver-name");
     const activeDriverStintTime = document.getElementById("active-driver-stint-time");
     const stintClockDisplay = document.getElementById("stint-clock-display");
@@ -1893,7 +1912,7 @@
 
     function clearCurrentStatus() {
       currentStatusText = "";
-      liveStatusText.textContent = "No status set";
+      liveStatusText.textContent = getRandomLotrRacingQuote();
       statusInput.value = "";
       localStorage.removeItem("pitwall_status_text");
 
@@ -2411,7 +2430,7 @@
         localStorage.setItem("pitwall_status_text", currentStatusText);
       } else if (!statusUpdate && currentStatusText) {
         currentStatusText = "";
-        liveStatusText.textContent = "No status set";
+        liveStatusText.textContent = getRandomLotrRacingQuote();
         localStorage.removeItem("pitwall_status_text");
       }
 
@@ -2959,7 +2978,7 @@
       if (savedId) spawnYouTubePlayer(savedId);
     }
     valMiles.textContent = totalMiles.toFixed(1);
-    liveStatusText.textContent = currentStatusText || "No status set";
+    liveStatusText.textContent = currentStatusText || getRandomLotrRacingQuote();
     if (lapDatabase.length > 0) {
       valLapCount.textContent = lapDatabase.length;
       valLastLap.textContent = lapDatabase[0].timeFormatted;
