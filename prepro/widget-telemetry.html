@@ -312,10 +312,21 @@
       text-align: right;
     }
     .dp-speed-unit {
-      font-size: 10px;
-      font-weight: 900;
-      color: #94a3b8;
+      font-family: var(--font-lotr);
+      font-size: 9px;
+      font-weight: 800;
+      color: #d4af37;
       letter-spacing: 0.5px;
+    }
+    .gps-offline-badge {
+      display: none;
+      font-family: var(--font-lotr);
+      font-size: 11px;
+      font-weight: 900;
+      color: #f87171;
+      letter-spacing: 0.8px;
+      text-transform: uppercase;
+      white-space: nowrap;
     }
 
     /* 3. Lap Timer with Integrated Counts */
@@ -599,9 +610,10 @@
         <!-- Current Speed (MPH Only, 38px Bold) -->
         <div class="cp-section cp-speed">
           <span class="dp-tag">SPEED</span>
-          <div class="dp-speed-wrap">
+          <div class="dp-speed-wrap" id="speed-wrap">
             <span class="dp-speed-digits" id="speed-digits">0</span>
-            <span class="dp-speed-unit">MPH</span>
+            <span class="dp-speed-unit" id="speed-unit">MPH</span>
+            <span class="gps-offline-badge" id="speed-offline-msg">GPS OFFLINE</span>
           </div>
         </div>
 
@@ -766,6 +778,8 @@
     const customStatusText = document.getElementById("custom-status-text");
     const customStatusClone = document.getElementById("custom-status-clone");
     const speedDigits = document.getElementById("speed-digits");
+    const speedUnit = document.getElementById("speed-unit");
+    const speedOfflineMsg = document.getElementById("speed-offline-msg");
     const stintClockVal = document.getElementById("stint-clock-val");
     const stintBarFill = document.getElementById("stint-bar-fill");
     const stintAlertText = document.getElementById("stint-alert-text");
@@ -816,6 +830,7 @@
     const SPEED_CUTOFF_MPH = 2.5;
 
     let isDemoMode = false;
+    let isGpsOffline = false;
 
     // Time Formatters
     function pad(n, z = 2) { return String(Math.floor(n)).padStart(z, "0"); }
@@ -839,10 +854,19 @@
     function render() {
       const now = Date.now();
 
-      // 1. Smooth Speed Lerp (60 FPS fluid momentum)
-      smoothSpeedMph += (targetSpeedMph - smoothSpeedMph) * 0.08;
-      if (Math.abs(smoothSpeedMph - targetSpeedMph) < 0.2) smoothSpeedMph = targetSpeedMph;
-      speedDigits.textContent = Math.round(smoothSpeedMph);
+      // 1. Smooth Speed Lerp (or hide MPH and show GPS OFFLINE when offline)
+      if (!isDemoMode && isGpsOffline) {
+        if (speedDigits) speedDigits.style.display = "none";
+        if (speedUnit) speedUnit.style.display = "none";
+        if (speedOfflineMsg) speedOfflineMsg.style.display = "inline-block";
+      } else {
+        if (speedDigits) speedDigits.style.display = "";
+        if (speedUnit) speedUnit.style.display = "";
+        if (speedOfflineMsg) speedOfflineMsg.style.display = "none";
+        smoothSpeedMph += (targetSpeedMph - smoothSpeedMph) * 0.08;
+        if (Math.abs(smoothSpeedMph - targetSpeedMph) < 0.2) smoothSpeedMph = targetSpeedMph;
+        speedDigits.textContent = Math.round(smoothSpeedMph);
+      }
 
       // 2. UTC Master Clock Timecode
       const d = new Date(now);
@@ -878,17 +902,24 @@
       driverLapsVal.textContent = driverLaps;
       teamLapsVal.textContent = teamLaps;
 
-      // 5. Running Lap Timer (exact parity with Pitwall)
-      if (carState !== "track" || inPits) {
-        runningLapClock.textContent = (carState === "penalty") ? "PENALTY" : "PITS";
-        runningLapClock.style.color = "#facc15";
-      } else if (timingRunning && lapStartTime > 0) {
-        const lapElapsed = Math.max(0, now - lapStartTime);
-        runningLapClock.textContent = formatTimeMs(lapElapsed);
-        runningLapClock.style.color = "#ffffff";
+      // 5. Running Lap Timer (or GPS OFFLINE when offline; exact parity with Pitwall)
+      if (!isDemoMode && isGpsOffline) {
+        runningLapClock.textContent = "GPS OFFLINE";
+        runningLapClock.style.color = "#f87171";
+        runningLapClock.style.fontSize = "16px";
       } else {
-        runningLapClock.textContent = stoppedLapText || "00:00.00";
-        runningLapClock.style.color = "#ffffff";
+        runningLapClock.style.fontSize = "";
+        if (carState !== "track" || inPits) {
+          runningLapClock.textContent = (carState === "penalty") ? "PENALTY" : "PITS";
+          runningLapClock.style.color = "#facc15";
+        } else if (timingRunning && lapStartTime > 0) {
+          const lapElapsed = Math.max(0, now - lapStartTime);
+          runningLapClock.textContent = formatTimeMs(lapElapsed);
+          runningLapClock.style.color = "#ffffff";
+        } else {
+          runningLapClock.textContent = stoppedLapText || "00:00.00";
+          runningLapClock.style.color = "#ffffff";
+        }
       }
 
       if (isDemoMode) {
@@ -1145,9 +1176,14 @@
     }
 
     function checkGpsStatusFreshness() {
-      if (isDemoMode) return;
+      if (isDemoMode) {
+        isGpsOffline = false;
+        return;
+      }
       const now = Date.now();
       const age = lastFreshDataWallTime ? (now - lastFreshDataWallTime) : Infinity;
+
+      isGpsOffline = age >= 8000;
 
       if (gpsStatusPill) {
         gpsStatusPill.className = "db-lock-dot";

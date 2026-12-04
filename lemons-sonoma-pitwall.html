@@ -2623,7 +2623,10 @@
         calcMph = 0;
       }
       targetSpeed = calcMph;
-      valSpeed.innerHTML = `${Math.round(calcMph)} <span class="hero-unit">MPH</span>`;
+      latestSpeedMph = calcMph;
+      if (!isGpsOffline) {
+        valSpeed.innerHTML = `${Math.round(calcMph)} <span class="hero-unit">MPH</span>`;
+      }
 
       if (telemSource && (telem.source || telem.topic || telem.tid)) {
         telemSource.textContent = (telem.source || telem.tid || "GPS").toUpperCase();
@@ -2728,6 +2731,9 @@
       return `${hr}h ago`;
     }
 
+    let isGpsOffline = false;
+    let latestSpeedMph = 0;
+
     function checkGpsWatchdog() {
       const now = Date.now();
       const cardGps = document.getElementById("card-gps-status");
@@ -2752,6 +2758,13 @@
       const offSiteTag = distFromTrackKm > 5 ? " (OFF-SITE)" : "";
 
       if (ageMs < 5000) {
+        if (isGpsOffline) {
+          isGpsOffline = false;
+          valSpeed.innerHTML = `${Math.round(latestSpeedMph)} <span class="hero-unit">MPH</span>`;
+          lapClock.style.fontSize = "2.8rem";
+          lapClock.style.color = (carState === "track") ? "#ffffff" : "#facc15";
+          if (!timingRunning) lapClock.textContent = (carState === "pit") ? "PITS" : (carState === "penalty" ? "PENALTY" : "00:00.00");
+        }
         gpsBeacon.className = "status-beacon online";
         gpsStatusText.textContent = `GPS LIVE ±${latestGpsAcc}m${offSiteTag}`;
         if (cardGps) {
@@ -2759,6 +2772,13 @@
           cardGps.textContent = `● GPS LIVE${offSiteTag}`;
         }
       } else if (ageMs < 12000) {
+        if (isGpsOffline) {
+          isGpsOffline = false;
+          valSpeed.innerHTML = `${Math.round(latestSpeedMph)} <span class="hero-unit">MPH</span>`;
+          lapClock.style.fontSize = "2.8rem";
+          lapClock.style.color = (carState === "track") ? "#ffffff" : "#facc15";
+          if (!timingRunning) lapClock.textContent = (carState === "pit") ? "PITS" : (carState === "penalty" ? "PENALTY" : "00:00.00");
+        }
         const lagSec = Math.round(ageMs / 1000);
         gpsBeacon.className = "status-beacon warning";
         gpsStatusText.textContent = `GPS DELAY (${lagSec}s)`;
@@ -2767,6 +2787,7 @@
           cardGps.textContent = `● GPS DELAY (${lagSec}s)`;
         }
       } else {
+        isGpsOffline = true;
         const ago = formatAgeShort(ageMs);
         gpsBeacon.className = "status-beacon";
         gpsStatusText.textContent = `GPS OFFLINE (${ago})`;
@@ -2774,13 +2795,17 @@
           cardGps.style.color = "#ef4444";
           cardGps.textContent = `● GPS OFFLINE (${ago})`;
         }
+        valSpeed.innerHTML = '<span style="color:#ef4444; font-size:1.4rem; letter-spacing:0.06em;">GPS OFFLINE</span>';
+        lapClock.textContent = "GPS OFFLINE";
+        lapClock.style.color = "#ef4444";
+        lapClock.style.fontSize = "1.75rem";
       }
     }
     setInterval(checkGpsWatchdog, 500);
 
     // --- 4. 60 FPS STOPWATCH TICKER (IDENTICAL TO HUD ANIMATE LOOP) ---
     function timerTick() {
-      if (timingRunning && currentLapStartTime > 0 && carState === "track") {
+      if (!isGpsOffline && timingRunning && currentLapStartTime > 0 && carState === "track") {
         const elapsed = Math.max(0, Date.now() - currentLapStartTime);
         lapClock.textContent = formatTimeMs(elapsed);
       }
