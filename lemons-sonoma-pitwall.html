@@ -608,6 +608,32 @@
       font-family: var(--font-ui);
       outline: none;
     }
+    .yt-offline-wrap {
+      flex: 1;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 28px;
+      text-align: center;
+      background: radial-gradient(circle at center, rgba(212, 175, 55, 0.08) 0%, #020617 70%);
+    }
+    .yt-offline-title {
+      font-family: var(--font-lotr);
+      font-size: 18px;
+      font-weight: 900;
+      color: var(--accent-bright);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-shadow: 0 0 12px rgba(212, 175, 55, 0.35);
+    }
+    .yt-offline-sub {
+      font-size: 12px;
+      color: #94a3b8;
+      max-width: 360px;
+      line-height: 1.5;
+    }
     .yt-url-input:focus {
       border-color: var(--accent-bright);
       box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
@@ -1131,18 +1157,31 @@
         <span class="panel-title">&#x1F4FA; Live Stream</span>
         <div style="display:flex; align-items:center; gap:6px;">
           <span class="panel-badge">YouTube Live</span>
+          <button type="button" class="panel-badge" id="yt-offline-btn" style="cursor:pointer;" onclick="showNoVideoPlaceholder(true)">No Video</button>
           <button type="button" class="panel-badge" id="yt-change-btn" style="display:none; cursor:pointer;" onclick="resetYouTubeStream()">Change URL</button>
         </div>
       </div>
       <div id="yt-panel">
         <div class="yt-setup-box" id="yt-setup-box">
           <div class="yt-setup-title">&#x1F4FA; Embed YouTube Live Stream</div>
-          <div style="font-size:12px; color:#94a3b8; max-width:440px;">Paste a YouTube live stream or video URL below to spawn the player inside this window.</div>
+          <div style="font-size:12px; color:#94a3b8; max-width:440px;">Paste a YouTube live stream or video URL below to spawn the player inside this window, or show the offline standby screen.</div>
           <div class="yt-setup-row">
             <input type="text" id="yt-url-input" class="yt-url-input" placeholder="https://www.youtube.com/watch?v=... or youtu.be/..." onkeydown="if(event.key==='Enter') loadYouTubeStream()" />
             <button type="button" class="btn-action" onclick="loadYouTubeStream()">Load Stream</button>
+            <button type="button" class="btn-action-clear" onclick="showNoVideoPlaceholder(true)" style="white-space:nowrap;">No Video Live</button>
           </div>
           <div id="yt-error-msg" style="font-size:11px; color:#f87171; min-height:14px;"></div>
+        </div>
+        <div class="yt-offline-wrap" id="yt-offline-wrap">
+          <svg width="74" height="74" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="34" stroke="rgba(212,175,55,0.35)" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <circle cx="40" cy="40" r="24" fill="rgba(15,23,42,0.9)" stroke="#d4af37" stroke-width="2"/>
+            <path d="M31 29L53 40L31 51V29Z" fill="rgba(212,175,55,0.22)" stroke="#f5cf53" stroke-width="1.8" stroke-linejoin="round"/>
+            <line x1="20" y1="60" x2="60" y2="20" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <div class="yt-offline-title">No Video Is Live Right Now</div>
+          <div class="yt-offline-sub">The Palant&#237;r broadcast feed is currently offline. Check back shortly or paste a live stream link when ready.</div>
+          <button type="button" class="btn-action-clear" onclick="resetYouTubeStream()" style="margin-top:4px; padding:7px 14px;">Embed Stream URL</button>
         </div>
         <div id="yt-player-wrap" style="display:none; flex:1; flex-direction:column; width:100%; height:100%;"></div>
       </div>
@@ -1385,14 +1424,41 @@
 
     function spawnYouTubePlayer(videoId) {
       const setupBox = document.getElementById("yt-setup-box");
+      const offlineWrap = document.getElementById("yt-offline-wrap");
       const playerWrap = document.getElementById("yt-player-wrap");
       const changeBtn = document.getElementById("yt-change-btn");
+      const offlineBtn = document.getElementById("yt-offline-btn");
       if (!playerWrap) return;
 
       playerWrap.innerHTML = `<iframe class="yt-player-frame" src="https://www.youtube.com/embed/${videoId}?autoplay=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
       playerWrap.style.display = "flex";
       if (setupBox) setupBox.style.display = "none";
+      if (offlineWrap) offlineWrap.style.display = "none";
       if (changeBtn) changeBtn.style.display = "inline-block";
+      if (offlineBtn) offlineBtn.style.display = "inline-block";
+    }
+
+    function showNoVideoPlaceholder(broadcast = true) {
+      const setupBox = document.getElementById("yt-setup-box");
+      const offlineWrap = document.getElementById("yt-offline-wrap");
+      const playerWrap = document.getElementById("yt-player-wrap");
+      const changeBtn = document.getElementById("yt-change-btn");
+      const offlineBtn = document.getElementById("yt-offline-btn");
+
+      if (playerWrap) {
+        playerWrap.innerHTML = "";
+        playerWrap.style.display = "none";
+      }
+      if (setupBox) setupBox.style.display = "none";
+      if (offlineWrap) offlineWrap.style.display = "flex";
+      if (changeBtn) changeBtn.style.display = "inline-block";
+      if (offlineBtn) offlineBtn.style.display = "none";
+
+      if (broadcast) {
+        savedYtUrl = "__OFFLINE__";
+        localStorage.setItem("pitwall_yt_url", savedYtUrl);
+        dbWrite("PATCH", "", { youtubeUrl: savedYtUrl }).catch(() => {});
+      }
     }
 
     function loadYouTubeStream() {
@@ -1413,17 +1479,21 @@
 
     function resetYouTubeStream() {
       const setupBox = document.getElementById("yt-setup-box");
+      const offlineWrap = document.getElementById("yt-offline-wrap");
       const playerWrap = document.getElementById("yt-player-wrap");
       const changeBtn = document.getElementById("yt-change-btn");
+      const offlineBtn = document.getElementById("yt-offline-btn");
       const input = document.getElementById("yt-url-input");
       if (playerWrap) {
         playerWrap.innerHTML = "";
         playerWrap.style.display = "none";
       }
+      if (offlineWrap) offlineWrap.style.display = "none";
       if (setupBox) setupBox.style.display = "flex";
       if (changeBtn) changeBtn.style.display = "none";
+      if (offlineBtn) offlineBtn.style.display = "inline-block";
       if (input) {
-        input.value = savedYtUrl;
+        input.value = (savedYtUrl && savedYtUrl !== "__OFFLINE__") ? savedYtUrl : "";
         input.focus();
       }
     }
@@ -2138,13 +2208,19 @@
       }
 
       if (root.youtubeUrl && root.youtubeUrl !== savedYtUrl) {
-        const ytId = extractYouTubeId(root.youtubeUrl);
-        if (ytId) {
-          savedYtUrl = root.youtubeUrl;
+        if (root.youtubeUrl === "__OFFLINE__") {
+          savedYtUrl = "__OFFLINE__";
           localStorage.setItem("pitwall_yt_url", savedYtUrl);
-          const ytInput = document.getElementById("yt-url-input");
-          if (ytInput) ytInput.value = savedYtUrl;
-          spawnYouTubePlayer(ytId);
+          showNoVideoPlaceholder(false);
+        } else {
+          const ytId = extractYouTubeId(root.youtubeUrl);
+          if (ytId) {
+            savedYtUrl = root.youtubeUrl;
+            localStorage.setItem("pitwall_yt_url", savedYtUrl);
+            const ytInput = document.getElementById("yt-url-input");
+            if (ytInput) ytInput.value = savedYtUrl;
+            spawnYouTubePlayer(ytId);
+          }
         }
       }
 
@@ -2710,7 +2786,9 @@
     renderStintClock();
     updateFuelUI();
     renderLapTable();
-    if (savedYtUrl) {
+    if (savedYtUrl === "__OFFLINE__") {
+      showNoVideoPlaceholder(false);
+    } else if (savedYtUrl) {
       const savedId = extractYouTubeId(savedYtUrl);
       const ytInput = document.getElementById("yt-url-input");
       if (ytInput) ytInput.value = savedYtUrl;
