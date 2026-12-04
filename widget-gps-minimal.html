@@ -32,16 +32,16 @@
 
     /* Transparent GPS Map Window (No Satellite Box) */
     .live-map-panel {
-      width: 100%;
-      height: 100%;
-      display: flex;
-      flex-direction: column;
+      width: 100vw;
+      height: 100vh;
       overflow: hidden;
       position: relative;
       background: transparent !important;
     }
     #live-gps-map,
     .leaflet-container {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       background: transparent !important;
@@ -193,13 +193,20 @@
       lineJoin: 'round'
     }).addTo(liveMap);
 
-    setTimeout(() => {
-      liveMap.invalidateSize();
-    }, 250);
+    function refreshMapSize() {
+      if (liveMap) liveMap.invalidateSize({ pan: false });
+    }
+    setTimeout(refreshMapSize, 100);
+    setTimeout(refreshMapSize, 400);
+    setTimeout(refreshMapSize, 1000);
+    setTimeout(refreshMapSize, 2500);
 
-    window.addEventListener('resize', () => {
-      if (liveMap) liveMap.invalidateSize();
-    });
+    if (typeof ResizeObserver !== 'undefined') {
+      const mapEl = document.getElementById('live-gps-map');
+      if (mapEl) new ResizeObserver(refreshMapSize).observe(mapEl);
+    }
+
+    window.addEventListener('resize', refreshMapSize);
 
     // --- 60 FPS ANIMATION LOOP ---
     function render() {
