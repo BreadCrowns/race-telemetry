@@ -1029,6 +1029,7 @@
       <div class="status-input-row" style="flex:1; min-width:0; display:flex; gap:6px; align-items:center;">
         <input type="text" id="status-input" class="dock-input" placeholder="Custom status text (e.g. In P3, Box this lap, Push!)..." onkeydown="if(event.key==='Enter') updateCurrentStatus()" />
         <button type="button" class="btn-action" onclick="updateCurrentStatus()">Send</button>
+        <button type="button" class="btn-action-clear" onclick="sendRandomLotrQuote()" title="Broadcast a random LOTR quote">&#x1F3B2; LOTR</button>
         <button type="button" class="btn-action-clear" onclick="clearCurrentStatus()">Clear</button>
       </div>
     </div>
@@ -1872,6 +1873,30 @@
           setCarState("track", true);
         }
       }
+    }
+
+    const LOTR_QUOTES = [
+      "You shall not pass!",
+      "Fly, you fools!",
+      "One does not simply coast into Turn 1",
+      "My precious... apex",
+      "Even the smallest Fiero can change the course of the race",
+      "Ride now! Ride for ruin and the checkered flag!",
+      "The beacons of Sonoma are lit! Pit wall calls for aid!",
+      "There and back again — 24 Hours at Sonoma",
+      "All we have to decide is what to do with the fuel given us",
+      "Second breakfast pit stop inbound",
+      "Not all those who wander are off track",
+      "Deeds will not be less valiant because they are unpraised"
+    ];
+
+    function sendRandomLotrQuote() {
+      let pick = LOTR_QUOTES[Math.floor(Math.random() * LOTR_QUOTES.length)];
+      if (LOTR_QUOTES.length > 1 && pick === currentStatusText) {
+        pick = LOTR_QUOTES[(LOTR_QUOTES.indexOf(pick) + 1) % LOTR_QUOTES.length];
+      }
+      statusInput.value = pick;
+      updateCurrentStatus();
     }
 
     // --- ACTION 1: CURRENT STATUS TEXT BOX (INDEPENDENT) ---

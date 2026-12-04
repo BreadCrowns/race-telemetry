@@ -931,10 +931,37 @@
     }
 
     // --- STATUS BAR TEXT (COMPLETELY INDEPENDENT & ALWAYS CUSTOMIZABLE) ---
+    const LOTR_QUOTES = [
+      "YOU SHALL NOT PASS!",
+      "FLY, YOU FOOLS!",
+      "ONE DOES NOT SIMPLY COAST INTO TURN 1",
+      "MY PRECIOUS... APEX",
+      "EVEN THE SMALLEST FIERO CAN CHANGE THE COURSE OF THE RACE",
+      "RIDE NOW! RIDE FOR RUIN AND THE CHECKERED FLAG!",
+      "THE BEACONS OF SONOMA ARE LIT! PIT WALL CALLS FOR AID!",
+      "THERE AND BACK AGAIN — 24 HOURS AT SONOMA",
+      "ALL WE HAVE TO DECIDE IS WHAT TO DO WITH THE FUEL GIVEN US",
+      "SECOND BREAKFAST PIT STOP INBOUND",
+      "NOT ALL THOSE WHO WANDER ARE OFF TRACK",
+      "DEEDS WILL NOT BE LESS VALIANT BECAUSE THEY ARE UNPRAISED"
+    ];
+    let currentLotrQuote = LOTR_QUOTES[Math.floor(Math.random() * LOTR_QUOTES.length)];
+    let usingLotrFallback = true;
     let currentCustomStatus = "";
 
+    setInterval(() => {
+      if (usingLotrFallback && !urlParams.get("status")) {
+        let next = currentLotrQuote;
+        while (next === currentLotrQuote && LOTR_QUOTES.length > 1) {
+          next = LOTR_QUOTES[Math.floor(Math.random() * LOTR_QUOTES.length)];
+        }
+        currentLotrQuote = next;
+        updateCustomStatus(currentLotrQuote, false, true);
+      }
+    }, 45000);
+
     function updateCustomStatus(text, broadcastToDb = false, forceMeasure = false) {
-      const clean = ((text !== undefined && text !== null ? String(text) : "ON TRACK").trim()) || "ON TRACK";
+      const clean = ((text !== undefined && text !== null ? String(text) : currentLotrQuote).trim()) || currentLotrQuote;
       const changed = clean !== currentCustomStatus;
       if (!changed && !forceMeasure && !broadcastToDb) return;
 
@@ -994,9 +1021,15 @@
         cfgDriver.value = activeDriver;
       }
 
-      // Live Custom Status update from Pit Wall text box / Firebase (Independent)
+      // Live Custom Status update from Pit Wall text box / Firebase (falls back to random LOTR quote when empty)
       const statusText = (root.statusText || root.status || root.notes || root.customStatus || root.customText || root.message || (root.autox && (root.autox.statusText || root.autox.status || root.autox.notes)) || "").trim();
-      updateCustomStatus(statusText || "ON TRACK", false);
+      if (statusText) {
+        usingLotrFallback = false;
+        updateCustomStatus(statusText, false);
+      } else {
+        usingLotrFallback = true;
+        updateCustomStatus(currentLotrQuote, false);
+      }
 
       // Pit / Car State to control lap timer & stint pause (exact parity with Pitwall)
       const autox = root.autox || {};
@@ -1287,8 +1320,11 @@
     }
     if (urlParams.get("status")) {
       const s = urlParams.get("status");
+      usingLotrFallback = false;
       updateCustomStatus(s);
       if (cfgCustomStatus) cfgCustomStatus.value = s;
+    } else if (isDemoMode) {
+      updateCustomStatus(currentLotrQuote, false, true);
     }
 
     // Auto-scale to fill Streamlabs Browser Source bounding box without cutting off
