@@ -580,16 +580,18 @@
       align-items: center;
       justify-content: center;
       gap: 12px;
-      padding: 24px;
+      padding: 28px;
       text-align: center;
+      background: radial-gradient(circle at center, rgba(212, 175, 55, 0.08) 0%, #020617 70%);
     }
     .yt-setup-title {
       font-family: var(--font-lotr);
-      font-size: 15px;
-      font-weight: 800;
+      font-size: 18px;
+      font-weight: 900;
       color: var(--accent-bright);
-      letter-spacing: 1px;
+      letter-spacing: 1.5px;
       text-transform: uppercase;
+      text-shadow: 0 0 12px rgba(212, 175, 55, 0.35);
     }
     .yt-setup-row {
       display: flex;
@@ -1059,8 +1061,14 @@
       </div>
       <div id="yt-panel">
         <div class="yt-setup-box" id="yt-setup-box">
-          <div class="yt-setup-title">&#x1F4FA; Live Stream Offline</div>
-          <div style="font-size:12px; color:#94a3b8; max-width:420px;">Waiting for the pit crew to link the active YouTube Live stream. It will load automatically as soon as it is set.</div>
+          <svg width="74" height="74" viewBox="0 0 80 80" fill="none">
+            <circle cx="40" cy="40" r="34" stroke="rgba(212,175,55,0.35)" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <circle cx="40" cy="40" r="24" fill="rgba(15,23,42,0.9)" stroke="#d4af37" stroke-width="2"/>
+            <path d="M31 29L53 40L31 51V29Z" fill="rgba(212,175,55,0.22)" stroke="#f5cf53" stroke-width="1.8" stroke-linejoin="round"/>
+            <line x1="20" y1="60" x2="60" y2="20" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <div class="yt-setup-title">No Video Is Live Right Now</div>
+          <div style="font-size:12px; color:#94a3b8; max-width:360px; line-height:1.5;">The Palant&#237;r broadcast feed is currently offline. It will load automatically as soon as the pit crew links a live stream.</div>
         </div>
         <div id="yt-player-wrap" style="display:none; flex:1; flex-direction:column; width:100%; height:100%;"></div>
       </div>
@@ -1373,7 +1381,7 @@
         playerWrap.style.display = "none";
       }
       if (setupBox) setupBox.style.display = "flex";
-      if (badge) badge.textContent = "Waiting for Stream";
+      if (badge) badge.textContent = (savedYtUrl === "__OFFLINE__") ? "Stream Offline" : "Waiting for Stream";
     }
 
     // --- LEAFLET SATELLITE MAP (LOCKABLE TACTICAL RADAR VIEW) ---
