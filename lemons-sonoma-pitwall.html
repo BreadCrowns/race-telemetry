@@ -1339,7 +1339,12 @@
     let currentSectorIndex = 1;
     let currentLapSectors = [null, null, null, null];
 
-    let lapDatabase = JSON.parse(localStorage.getItem("race_team_laps") || "[]");
+    let lapDatabase = JSON.parse(localStorage.getItem("race_team_laps") || "[]").filter(l => {
+      if (!l || !l.timestamp) return false;
+      const d = new Date(Number(l.timestamp));
+      const now = new Date();
+      return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate();
+    });
 
     // --- DOM REFERENCES ---
     const gpsBeacon = document.getElementById("gps-beacon");
@@ -2430,20 +2435,27 @@
             };
           });
 
-          // Sort newest first
-          parsed.sort((a, b) => (b.timestamp || b.lapNum) - (a.timestamp || a.lapNum));
+          // Only keep laps from the current local calendar day
+          const todayStart = new Date();
+          todayStart.setHours(0, 0, 0, 0);
+          const todayMs = todayStart.getTime();
+          const todaysLaps = parsed.filter(p => p.timestamp >= todayMs);
 
-          // Determine best valid lap
-          const validTimes = parsed.filter(p => p.timeMs > 25000 && p.timeMs < 600000);
+          // Sort newest first
+          todaysLaps.sort((a, b) => (b.timestamp || b.lapNum) - (a.timestamp || a.lapNum));
+
+          // Determine best valid lap for today
+          bestLapTimeMs = Infinity;
+          const validTimes = todaysLaps.filter(p => p.timeMs > 25000 && p.timeMs < 600000);
           if (validTimes.length > 0) {
             bestLapTimeMs = Math.min(...validTimes.map(p => p.timeMs));
-            parsed.forEach(p => { p.isBest = (p.timeMs === bestLapTimeMs); });
+            todaysLaps.forEach(p => { p.isBest = (p.timeMs === bestLapTimeMs); });
           }
 
-          lapDatabase = parsed;
+          lapDatabase = todaysLaps;
           valLapCount.textContent = lapDatabase.length;
-          valLastLap.textContent = lapDatabase[0].timeFormatted;
-          valBestLap.textContent = (bestLapTimeMs !== Infinity) ? formatTimeMs(bestLapTimeMs) : (root.bestLapFormatted || "--:--.--");
+          valLastLap.textContent = lapDatabase.length > 0 ? lapDatabase[0].timeFormatted : "--:--.--";
+          valBestLap.textContent = (bestLapTimeMs !== Infinity) ? formatTimeMs(bestLapTimeMs) : "--:--.--";
           renderLapTable();
         }
       } else if (root.lapNum === 0 && !root.laps && lapDatabase.length > 0) {
@@ -2457,8 +2469,10 @@
       } else if (root.lapNum !== undefined || root.runNum !== undefined) {
         valLapCount.textContent = root.lapNum || root.runNum;
       }
-      if (root.lastLapFormatted) valLastLap.textContent = root.lastLapFormatted;
-      if (root.bestLapFormatted) valBestLap.textContent = root.bestLapFormatted;
+      if (!root.laps) {
+        if (root.lastLapFormatted) valLastLap.textContent = root.lastLapFormatted;
+        if (root.bestLapFormatted) valBestLap.textContent = root.bestLapFormatted;
+      }
 
       // 6. Ingest Speed & GPS Fix (Sorted newest first, unit conversion, cutoff)
       let telem = root;
