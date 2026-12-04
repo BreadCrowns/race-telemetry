@@ -1,0 +1,2092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Live Spectator View - Sonoma 24 Hours of Lemons</title>
+  <link rel="icon" href="data:," />
+  
+  <!-- Google Fonts: Cinzel & JetBrains Mono for LOTR motorsport aesthetic -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800;900&family=Cinzel+Decorative:wght@700&family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Leaflet CSS for Track Map (vendored locally to prevent CDN/adblock issues) -->
+  <link rel="stylesheet" href="./vendor/leaflet.css" />
+
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-ui);
+    }
+    
+    :root {
+      --bg-dark: #07090e;
+      --panel-bg: #0c101a;
+      --panel-border: rgba(212, 175, 55, 0.22);
+      --panel-border-muted: #1e2638;
+      --accent: #d4af37; /* One Ring Gold */
+      --accent-bright: #f5cf53;
+      --accent-glow: rgba(212, 175, 55, 0.3);
+      --mithril: #cbd5e1;
+      --mithril-light: #f8fafc;
+      --green: #22c55e;
+      --yellow: #eab308;
+      --red: #ef4444;
+      --blue: #38bdf8;
+      --purple: #a855f7;
+      --font-lotr: 'Cinzel', serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #151b29 0%, #07090e 70%);
+      color: var(--mithril-light);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 10px;
+    }
+
+    /* Top Command Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: linear-gradient(180deg, #131926 0%, #0c101a 100%);
+      border: 1px solid var(--panel-border);
+      border-top: 2px solid var(--accent);
+      border-radius: 8px;
+      padding: 10px 16px;
+      flex-wrap: wrap;
+      gap: 12px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.7), 0 0 16px rgba(212, 175, 55, 0.1);
+    }
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-title {
+      font-family: var(--font-lotr);
+      font-size: 17px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--accent-bright);
+      text-transform: uppercase;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+    }
+    .event-badge {
+      font-family: var(--font-lotr);
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(212, 175, 55, 0.12);
+      border: 1px solid var(--accent);
+      color: var(--accent-bright);
+      padding: 4px 10px;
+      border-radius: 4px;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .event-badge:hover {
+      background: rgba(212, 175, 55, 0.24);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.35);
+    }
+
+    .header-controls {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    /* Telemetry Watchdog Pill */
+    .watchdog-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #060911;
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      padding: 5px 12px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--mithril);
+      box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.6);
+    }
+    .status-beacon {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 6px #ef4444;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .status-beacon.online {
+      background: #22c55e;
+      box-shadow: 0 0 8px #22c55e;
+      animation: pulse-green 1.6s infinite;
+    }
+    .status-beacon.warning {
+      background: #eab308;
+      box-shadow: 0 0 8px #eab308;
+    }
+    @keyframes pulse-green {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.6; transform: scale(0.9); }
+    }
+
+    /* ------------------------------------------------------------- */
+    /* COMPACT ACTION DOCK (MINIMAL SPACE TOOLBAR)                   */
+    /* ------------------------------------------------------------- */
+    .compact-action-dock {
+      background: linear-gradient(180deg, #101624 0%, #080c14 100%);
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-radius: 8px;
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(212, 175, 55, 0.2);
+      flex-wrap: wrap;
+    }
+    .dock-cluster {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dock-label {
+      font-family: var(--font-lotr);
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+    }
+    .driver-btn-row {
+      display: flex;
+      gap: 4px;
+    }
+    .driver-btn {
+      background: #0d121e;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: #cbd5e1;
+      font-family: var(--font-lotr);
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      transition: all 0.15s ease;
+    }
+    .driver-btn:hover {
+      background: #192236;
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .driver-btn.active {
+      background: rgba(212, 175, 55, 0.25);
+      border: 1.5px solid var(--accent);
+      color: var(--accent-bright);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.5);
+    }
+    .driver-btn.penalty-btn.active {
+      background: rgba(239, 68, 68, 0.25);
+      border: 1.5px solid var(--red);
+      color: #fca5a5;
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+    }
+    .dock-dispatch {
+      flex: 1;
+      min-width: 280px;
+    }
+    .dock-input {
+      flex: 1 1 120px;
+      width: 0;
+      min-width: 80px;
+      background: #060911;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: #fff;
+      font-size: 12px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      outline: none;
+      font-family: var(--font-ui);
+    }
+    .dock-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.35);
+    }
+    .btn-action {
+      background: linear-gradient(180deg, #e5c158 0%, #b89326 100%);
+      border: 1px solid #d4af37;
+      color: #080b11;
+      font-family: var(--font-lotr);
+      font-weight: 900;
+      font-size: 10px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      box-shadow: 0 0 8px rgba(212, 175, 55, 0.3);
+      transition: all 0.15s ease;
+    }
+    .btn-action:hover {
+      background: linear-gradient(180deg, #fef08a 0%, #d4af37 100%);
+      box-shadow: 0 0 12px rgba(212, 175, 55, 0.55);
+    }
+    .btn-action-clear {
+      background: #141926;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: #cbd5e1;
+      font-family: var(--font-lotr);
+      font-weight: 700;
+      font-size: 10px;
+      padding: 6px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: all 0.15s ease;
+    }
+    .btn-action-clear:hover {
+      background: #1d2538;
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .dock-fuel {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .dock-fuel-input {
+      width: 58px;
+      background: #060911;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 6px;
+      border-radius: 4px;
+      outline: none;
+      text-align: center;
+      font-family: var(--font-mono);
+    }
+    .fuel-preset-btn {
+      background: #121826;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: var(--mithril);
+      font-family: var(--font-lotr);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 5px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .fuel-preset-btn:hover {
+      background: #1c263c;
+      color: #fff;
+      border-color: var(--accent);
+    }
+    .btn-log-fuel {
+      background: linear-gradient(180deg, #16a34a 0%, #15803d 100%);
+      border: 1px solid #22c55e;
+      color: #fff;
+      font-family: var(--font-lotr);
+      font-weight: 800;
+      font-size: 10px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .btn-log-fuel:hover {
+      background: linear-gradient(180deg, #22c55e 0%, #16a34a 100%);
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.4);
+    }
+
+    /* ------------------------------------------------------------- */
+    /* HERO DRIVER & CAR SHOWCASE (PROMINENT SPOTLIGHT)               */
+    /* ------------------------------------------------------------- */
+    .hero-cockpit-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr 1.25fr 1.15fr;
+      gap: 10px;
+    }
+    @media (max-width: 1100px) {
+      .hero-cockpit-grid { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 640px) {
+      .hero-cockpit-grid { grid-template-columns: 1fr; }
+    }
+    .hero-card {
+      background: linear-gradient(180deg, #111726 0%, #0a0e18 100%);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(212, 175, 55, 0.15);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-card.champion {
+      border-left: 4px solid var(--accent);
+    }
+    .hero-card.speed {
+      border-left: 4px solid #38bdf8;
+    }
+    .hero-card.timer {
+      border-left: 4px solid #22c55e;
+    }
+    .hero-card.fuel {
+      border-left: 4px solid var(--yellow);
+    }
+    .hero-tag {
+      font-family: var(--font-lotr);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: #94a3b8;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .hero-val-huge {
+      font-size: 34px;
+      font-weight: 900;
+      line-height: 1.1;
+      margin: 4px 0 2px 0;
+      letter-spacing: -0.5px;
+    }
+    .hero-val-huge.gold {
+      font-family: var(--font-lotr);
+      color: var(--accent-bright);
+      text-shadow: 0 0 16px rgba(212, 175, 55, 0.5);
+    }
+    .hero-val-huge.mono {
+      font-family: var(--font-mono);
+      color: #ffffff;
+      font-variant-numeric: tabular-nums;
+    }
+    .hero-unit {
+      font-size: 14px;
+      font-weight: 800;
+      color: #94a3b8;
+      font-family: var(--font-lotr);
+      letter-spacing: 0.5px;
+    }
+    .hero-sub-text {
+      font-size: 11px;
+      font-family: var(--font-lotr);
+      color: #cbd5e1;
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+    .hero-sub-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--accent-bright);
+    }
+    .hero-meta-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 6px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 10px;
+      color: #94a3b8;
+      font-family: var(--font-lotr);
+    }
+    .stint-bar-wrap {
+      height: 5px;
+      background: #141a29;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+      border: 1px solid rgba(212, 175, 55, 0.15);
+    }
+    .stint-bar-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e 0%, var(--accent-bright) 70%, #ef4444 100%);
+      transition: width 0.3s ease;
+    }
+    .fuel-gauge-mini {
+      height: 5px;
+      background: #141926;
+      border-radius: 3px;
+      overflow: hidden;
+      margin-top: 4px;
+      border: 1px solid rgba(212, 175, 55, 0.15);
+    }
+    .fuel-gauge-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #b45309 0%, #d4af37 60%, #fef08a 100%);
+      transition: width 0.3s ease;
+    }
+
+    /* Live Dispatch Hero Banner */
+    .hero-dispatch-banner {
+      background: linear-gradient(90deg, rgba(14, 20, 32, 0.95) 0%, rgba(10, 14, 24, 0.95) 100%);
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-left: 4px solid var(--accent);
+      border-radius: 6px;
+      padding: 7px 14px;
+      font-size: 12px;
+      color: #fef08a;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+    }
+    .hero-dispatch-label {
+      font-family: var(--font-lotr);
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 0.8px;
+      white-space: nowrap;
+    }
+    .hero-dispatch-text {
+      font-style: italic;
+      color: #fff;
+    }
+
+    /* ------------------------------------------------------------- */
+    /* DASHBOARD MAIN SECTION: MAP & LIVE STREAM SIDE BY SIDE        */
+    /* ------------------------------------------------------------- */
+    .live-session-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .bottom-logs-grid {
+      display: grid;
+      grid-template-columns: 1.15fr 1fr;
+      gap: 10px;
+    }
+    @media (max-width: 1024px) {
+      .live-session-grid,
+      .bottom-logs-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--panel-border);
+      border-radius: 8px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.15);
+      padding-bottom: 6px;
+    }
+    .panel-title {
+      font-family: var(--font-lotr);
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--accent-bright);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .panel-badge {
+      font-family: var(--font-lotr);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      background: rgba(212, 175, 55, 0.1);
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      color: var(--mithril);
+      letter-spacing: 0.5px;
+    }
+
+    /* Tactical Map Radar Panel */
+    #map {
+      height: 460px;
+      width: 100%;
+      border-radius: 6px;
+      background: #020617;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      cursor: default !important;
+      touch-action: none;
+      user-select: none;
+    }
+    .leaflet-container {
+      cursor: default !important;
+    }
+    #map.map-unlocked,
+    #map.map-unlocked.leaflet-container {
+      cursor: grab !important;
+      touch-action: pan-x pan-y !important;
+    }
+    #map.map-unlocked.leaflet-drag-target {
+      cursor: grabbing !important;
+    }
+
+    /* YouTube Live Stream Panel */
+    #yt-panel {
+      height: 460px;
+      width: 100%;
+      border-radius: 6px;
+      background: #020617;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .yt-setup-box {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding: 24px;
+      text-align: center;
+    }
+    .yt-setup-title {
+      font-family: var(--font-lotr);
+      font-size: 15px;
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .yt-setup-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 520px;
+    }
+    .yt-url-input {
+      flex: 1;
+      background: #0c111d;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 6px;
+      padding: 9px 12px;
+      color: #fff;
+      font-size: 13px;
+      font-family: var(--font-ui);
+      outline: none;
+    }
+    .yt-url-input:focus {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+    }
+    .yt-player-frame {
+      width: 100%;
+      height: 100%;
+      border: none;
+      flex: 1;
+      background: #000;
+    }
+    .gate-tooltip {
+      background: rgba(8, 12, 20, 0.94) !important;
+      border: 1px solid rgba(212, 175, 55, 0.5) !important;
+      color: #ffffff !important;
+      font-family: var(--font-lotr) !important;
+      font-size: 10px !important;
+      font-weight: 800 !important;
+      padding: 3px 7px !important;
+      border-radius: 4px !important;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.6) !important;
+    }
+
+    /* Laps Database Table */
+    .table-container {
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid rgba(212, 175, 55, 0.2);
+      border-radius: 6px;
+      background: #060911;
+    }
+    table.lap-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      text-align: left;
+    }
+    table.lap-table th {
+      background: #0c111c;
+      color: var(--accent-bright);
+      font-family: var(--font-lotr);
+      font-weight: 800;
+      padding: 7px 8px;
+      position: sticky;
+      top: 0;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.6px;
+    }
+    table.lap-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-family: var(--font-mono);
+      color: var(--mithril);
+    }
+    table.lap-table tr.best-lap {
+      background: rgba(212, 175, 55, 0.15);
+      color: var(--accent-bright);
+      font-weight: 800;
+    }
+
+    /* Automated GPS Lap Timer */
+    .timer-display-box {
+      background: #060911;
+      border: 1px solid rgba(212, 175, 55, 0.3);
+      border-left: 5px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7);
+    }
+    .timer-mode-tag {
+      font-family: var(--font-lotr);
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+    }
+    .lap-clock {
+      font-family: var(--font-mono);
+      font-size: 42px;
+      font-weight: 900;
+      color: #fff;
+      letter-spacing: -1px;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 16px rgba(255, 255, 255, 0.2);
+    }
+    .timer-sub-row {
+      display: flex;
+      justify-content: space-around;
+      margin-top: 6px;
+      border-top: 1px solid rgba(212, 175, 55, 0.15);
+      padding-top: 6px;
+      font-size: 11px;
+      font-family: var(--font-lotr);
+    }
+    .timer-sub-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: #f1f5f9;
+    }
+
+    /* Stint Watchdog (2-Hour Max Rule) */
+    .stint-card {
+      background: #080b13;
+      border: 1px solid rgba(212, 175, 55, 0.2);
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+    }
+    .stint-clock-large {
+      font-family: var(--font-mono);
+      font-size: 24px;
+      font-weight: 900;
+      color: var(--accent-bright);
+    }
+    .stint-clock-large.warn { color: var(--yellow); }
+    .stint-clock-large.danger { color: #ef4444; animation: blink-red 1s infinite; }
+    @keyframes blink-red { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+
+
+    /* Live Telemetry Data HUD */
+    .telemetry-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+    .telem-pill {
+      background: #060911;
+      border: 1px solid rgba(212, 175, 55, 0.2);
+      border-radius: 6px;
+      padding: 8px;
+      text-align: center;
+    }
+    .telem-label {
+      font-family: var(--font-lotr);
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--accent-bright);
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+    }
+    .telem-value {
+      font-size: 18px;
+      font-weight: 900;
+      color: #ffffff;
+      font-family: var(--font-mono);
+    }
+
+    /* Laps Database Table */
+    .table-container {
+      max-height: 260px;
+      overflow-y: auto;
+      border: 1px solid rgba(212, 175, 55, 0.2);
+      border-radius: 6px;
+      background: #060911;
+    }
+    table.lap-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+      text-align: left;
+    }
+    table.lap-table th {
+      background: #0c111c;
+      color: var(--accent-bright);
+      font-family: var(--font-lotr);
+      font-weight: 800;
+      padding: 7px 8px;
+      position: sticky;
+      top: 0;
+      border-bottom: 1px solid rgba(212, 175, 55, 0.25);
+      text-transform: uppercase;
+      font-size: 10px;
+      letter-spacing: 0.6px;
+    }
+    table.lap-table td {
+      padding: 6px 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      font-family: var(--font-mono);
+      color: var(--mithril);
+    }
+    table.lap-table tr.best-lap {
+      background: rgba(212, 175, 55, 0.15);
+      color: var(--accent-bright);
+      font-weight: 800;
+    }
+
+    /* Logbook Entries */
+    .log-list {
+      max-height: 240px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-family: ui-monospace, monospace;
+      font-size: 11px;
+    }
+    .log-row {
+      background: #020617;
+      border-left: 3px solid #334155;
+      padding: 4px 8px;
+      border-radius: 0 4px 4px 0;
+      display: flex;
+      gap: 6px;
+    }
+    .log-time { color: #64748b; font-weight: 700; white-space: nowrap; }
+    .log-msg { color: #e2e8f0; }
+    /* Event Selection Splash Screen */
+    .event-splash-overlay {
+      position: fixed;
+      inset: 0;
+      background: radial-gradient(circle at 50% 20%, rgba(21, 27, 41, 0.96) 0%, rgba(5, 7, 13, 0.98) 80%);
+      backdrop-filter: blur(8px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 9999;
+      padding: 18px;
+    }
+    .event-splash-overlay.hidden {
+      display: none;
+    }
+    .event-splash-card {
+      width: 100%;
+      max-width: 640px;
+      background: linear-gradient(180deg, #131926 0%, #0b0f19 100%);
+      border: 1px solid var(--accent);
+      border-top: 3px solid var(--accent-bright);
+      border-radius: 12px;
+      padding: 22px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85), 0 0 30px rgba(212, 175, 55, 0.2);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .event-splash-title {
+      font-family: var(--font-lotr);
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--accent-bright);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      text-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+    }
+    .event-splash-sub {
+      font-size: 13px;
+      color: #94a3b8;
+      line-height: 1.45;
+    }
+    .event-option-box {
+      background: #070a12;
+      border: 1px solid rgba(212, 175, 55, 0.25);
+      border-radius: 8px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .event-option-heading {
+      font-family: var(--font-lotr);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--accent-bright);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .event-new-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .event-name-input {
+      flex: 1;
+      min-width: 200px;
+      background: #0c111d;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      border-radius: 6px;
+      padding: 9px 12px;
+      color: #fff;
+      font-size: 13px;
+      font-family: var(--font-ui);
+      outline: none;
+    }
+    .event-name-input:focus {
+      border-color: var(--accent-bright);
+      box-shadow: 0 0 10px rgba(212, 175, 55, 0.3);
+    }
+    .event-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .event-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: #0d1321;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 10px 12px;
+    }
+    .event-list-item.active-session {
+      border-color: rgba(34, 197, 94, 0.5);
+      background: rgba(34, 197, 94, 0.08);
+    }
+    .event-item-name {
+      font-family: var(--font-lotr);
+      font-size: 13px;
+      font-weight: 800;
+      color: #f8fafc;
+    }
+    .event-item-meta {
+      font-size: 11px;
+      color: #94a3b8;
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Command Header -->
+  <header>
+    <div class="brand-section">
+      <div class="brand-title">🏁 Sonoma 24h Live Spectator View</div>
+      <span class="event-badge" id="header-event-badge">24 Hours of Lemons • Arse-Freeze-Apalooza • 2.54-Mile Circuit</span>
+    </div>
+
+    <div class="header-controls">
+      <!-- Live Telemetry Watchdog Pill -->
+      <div class="watchdog-pill">
+        <div class="status-beacon" id="gps-beacon"></div>
+        <span id="gps-status-text">GPS FEED SEARCHING</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- HERO COCKPIT GRID: PROMINENT DRIVER & CAR VITALS               -->
+  <!-- ------------------------------------------------------------- -->
+  <div class="hero-cockpit-grid">
+    
+    <!-- CARD 1: ACTIVE DRIVER & STINT -->
+    <div class="hero-card champion">
+      <div class="hero-card-header">
+        <span class="hero-card-title" id="hero-driver-title">&#x1F3CE;&#xFE0F; Active Driver</span>
+        <span class="hero-card-tag" id="hero-driver-tag">In Car</span>
+      </div>
+      <div class="hero-val-huge" id="active-driver-name" style="color:var(--accent-bright);">MATT</div>
+      <div class="stint-bar-wrap">
+        <div class="stint-bar-fill" id="hero-stint-fill" style="width:0%;"></div>
+      </div>
+      <div class="hero-sub-text">
+        <span>Stint: <strong id="stint-clock-display" style="color:#fff; font-family:var(--font-mono);">00:00:00</strong></span>
+        <span id="hero-stint-remain" style="color:var(--accent-gold); font-size:10px;">2h 00m REMAIN</span>
+        <!-- Hidden compat elements for scripts -->
+        <span id="active-driver-stint-time" style="display:none;">00:00:00</span>
+        <span id="stint-driver-display" style="display:none;">MATT</span>
+      </div>
+    </div>
+
+    <!-- CARD 2: CAR SPEED & TELEMETRY VITALS -->
+    <div class="hero-card speed">
+      <div class="hero-card-header">
+        <span class="hero-card-title">&#x1F4E1; Live Telemetry</span>
+        <span class="hero-card-tag" id="telem-source">GPS Feed</span>
+      </div>
+      <div class="hero-val-huge" id="val-speed">0 <span class="hero-unit">MPH</span></div>
+      <div class="hero-sub-text">
+        <span>Total Run: <strong id="val-miles" style="color:#fff; font-family:var(--font-mono);">0.0</strong> mi</span>
+        <span id="card-gps-status" style="color:#94a3b8;">&#x25CF; GPS SEARCHING</span>
+      </div>
+    </div>
+
+    <!-- CARD 3: AUTOMATED GPS LAP CLOCK -->
+    <div class="hero-card timer">
+      <div class="hero-card-header">
+        <span class="hero-card-title">&#x23F1;&#xFE0F; Automated GPS Lap Clock</span>
+        <span class="hero-card-tag">Start/Finish</span>
+      </div>
+      <div class="hero-val-huge" id="lap-clock" style="font-size:2.8rem; letter-spacing:0.04em;">00:00.00</div>
+      <div class="hero-sub-text">
+        <span>Lap <strong id="val-lap-count" style="color:var(--accent-bright); font-family:var(--font-mono);">0</strong></span>
+        <span>Last: <span id="val-last-lap" style="font-family:var(--font-mono); color:#cbd5e1;">--:--.--</span></span>
+        <span>Best: <span id="val-best-lap" style="font-family:var(--font-mono); color:var(--accent-bright); font-weight:700;">--:--.--</span></span>
+      </div>
+    </div>
+
+    <!-- CARD 4: FUEL STRATEGY & RANGE -->
+    <div class="hero-card fuel">
+      <div class="hero-card-header">
+        <span class="hero-card-title">&#x26FD; Fuel & Range</span>
+        <span class="hero-card-tag" id="val-fuel-gal">14.0 G</span>
+      </div>
+      <div class="hero-val-huge" id="proj-laps-remain" style="color:#22c55e;">~26 LAPS</div>
+      <div class="fuel-gauge-mini">
+        <div class="fuel-gauge-fill" id="fuel-gauge-bar" style="width: 100%;"></div>
+      </div>
+      <div class="hero-sub-text">
+        <span>Pit Window: <strong id="proj-time-remain" style="color:#fff; font-family:var(--font-mono);">~58 MINS</strong></span>
+        <span id="proj-burn-rate" style="color:#94a3b8; font-family:var(--font-mono);">0.45 G/Lap</span>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- HERO DISPATCH BANNER                                           -->
+  <!-- ------------------------------------------------------------- -->
+  <div class="hero-dispatch-banner">
+    <span>&#x1F4AC; LIVE DRIVER STATUS:</span>
+    <span id="live-status-text" style="color:var(--accent-bright); font-weight:700;">No status set</span>
+  </div>
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- MIDDLE SECTION: TRACK MAP (LEFT) & YOUTUBE STREAM (RIGHT)     -->
+  <!-- ------------------------------------------------------------- -->
+  <div class="live-session-grid">
+    
+    <!-- LEFT COLUMN: High-Resolution Satellite Map -->
+    <div class="panel" style="display:flex; flex-direction:column;">
+      <div class="panel-header">
+        <span class="panel-title">&#x1F5FA;&#xFE0F; Sonoma Raceway Track Map</span>
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="panel-badge" id="btn-map-lock" style="cursor:pointer;" onclick="toggleMapLock()" title="Toggle map zoom & pan">&#x1F512; Locked</button>
+          <button type="button" class="panel-badge" style="cursor:pointer;" onclick="centerMapOnTrack()" title="Reset view to Sonoma Raceway">&#x1F3AF; Track</button>
+          <button type="button" class="panel-badge" style="cursor:pointer;" onclick="centerMapOnCar()" title="Center map on live car GPS">&#x1F4CD; Car</button>
+        </div>
+      </div>
+      <div id="map"></div>
+    </div>
+
+    <!-- RIGHT COLUMN: Embedded YouTube Live Stream (Synced from Pit Crew) -->
+    <div class="panel" style="display:flex; flex-direction:column;">
+      <div class="panel-header">
+        <span class="panel-title">&#x1F4FA; Live Stream</span>
+        <span class="panel-badge" id="yt-stream-badge">Waiting for Stream</span>
+      </div>
+      <div id="yt-panel">
+        <div class="yt-setup-box" id="yt-setup-box">
+          <div class="yt-setup-title">&#x1F4FA; Live Stream Offline</div>
+          <div style="font-size:12px; color:#94a3b8; max-width:420px;">Waiting for the pit crew to link the active YouTube Live stream. It will load automatically as soon as it is set.</div>
+        </div>
+        <div id="yt-player-wrap" style="display:none; flex:1; flex-direction:column; width:100%; height:100%;"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ------------------------------------------------------------- -->
+  <!-- BOTTOM SECTION: LAP HISTORY (LEFT) & PIT WALL LOG (RIGHT)     -->
+  <!-- ------------------------------------------------------------- -->
+  <div class="bottom-logs-grid">
+
+    <!-- Lap Times Table -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">&#x23F1;&#xFE0F; Lap History (<span id="table-lap-count">0</span>)</span>
+        <button type="button" class="panel-badge" style="cursor:pointer;" onclick="exportLapsCsv()">Export CSV</button>
+      </div>
+      <div class="table-container">
+        <table class="lap-table">
+          <thead>
+            <tr>
+              <th>Lap</th>
+              <th>Driver</th>
+              <th>Time</th>
+              <th>S1</th>
+              <th>S2</th>
+              <th>S3</th>
+              <th>S4</th>
+              <th>Top MPH</th>
+              <th>Fuel Used</th>
+            </tr>
+          </thead>
+          <tbody id="lap-table-body">
+            <tr><td colspan="9" style="text-align:center; color:#94a3b8; font-family:var(--font-lotr); padding:16px;">Automated GPS timing armed.<br>Waiting for car to complete Lap 1...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Team Race Logbook -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-title">&#x1F4CB; Pit Wall Event Log</span>
+      </div>
+      <div class="log-list" id="log-list">
+        <div class="log-row">
+          <span class="log-time">[START]</span>
+          <span class="log-msg">Sonoma 24 Hours of Lemons Pit Wall armed and ready.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Leaflet JS for Map (vendored locally to prevent CDN/adblock issues) -->
+  <script src="./vendor/leaflet.js"></script>
+
+  <!-- Firebase SDKs (with automatic REST fallback if blocked by browser extensions) -->
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+
+  <script>
+    // --- FIREBASE CONFIGURATION (SDK + REST FALLBACK) ---
+    const FIREBASE_DB_BASE = "https://fiero-telemetry-default-rtdb.firebaseio.com/raceTelemetry";
+    const firebaseConfig = {
+      apiKey: "AIzaSyCC4JUzjr5lk9zaT78wwZ1RcjUguP5Q70s",
+      authDomain: "fiero-telemetry.firebaseapp.com",
+      databaseURL: "https://fiero-telemetry-default-rtdb.firebaseio.com",
+      projectId: "fiero-telemetry",
+      storageBucket: "fiero-telemetry.firebasestorage.app",
+      messagingSenderId: "183922450878",
+      appId: "1:183922450878:web:5faabfd6d163f1c6c119ef"
+    };
+
+    let db = null;
+    if (typeof firebase !== "undefined") {
+      try {
+        firebase.initializeApp(firebaseConfig);
+        db = firebase.database().ref("raceTelemetry");
+      } catch (err) {
+        console.warn("Firebase SDK init failed, using REST fallback:", err);
+        db = null;
+      }
+    } else {
+      console.warn("Firebase SDK blocked or unavailable; using Firebase REST API.");
+    }
+
+    // --- SONOMA RACEWAY FIXED DEFINITION ---
+        // --- SONOMA RACEWAY FIXED DEFINITION (24 HOURS OF LEMONS LAYOUT) ---
+    const SONOMA_CONFIG = {
+      name: "Sonoma Raceway (24 Hours of Lemons Full Carousel)",
+      center: [38.162635, -122.457645],
+      zoom: 16,
+      startGate: { lat: 38.16036, lon: -122.45316 }, // Exact Start/Finish on front straight
+      lapLengthMiles: 2.544,
+      triggerRadiusMeters: 22,
+      minLapTimeMs: 45000 // 45s debounce to prevent double-counting Start/Finish line
+    };
+
+    // Full 253-node surveyed Sonoma 24 Hours of Lemons road course geometry
+    const SONOMA_TRACK_OUTLINE = [[38.166199,-122.461386],[38.165823,-122.460845],[38.165749,-122.460699],[38.165708,-122.460588],[38.165674,-122.460433],[38.165648,-122.460244],[38.165632,-122.460162],[38.165614,-122.460096],[38.165583,-122.460026],[38.165524,-122.459923],[38.165452,-122.459824],[38.165337,-122.459669],[38.165203,-122.459533],[38.165087,-122.4594],[38.165006,-122.45927],[38.164959,-122.459152],[38.164919,-122.459035],[38.164899,-122.458942],[38.16488,-122.458839],[38.16487,-122.458703],[38.164874,-122.458568],[38.164881,-122.458424],[38.164889,-122.458285],[38.164887,-122.458177],[38.164873,-122.45807],[38.164848,-122.457965],[38.164812,-122.45786],[38.16477,-122.457769],[38.164691,-122.457623],[38.164583,-122.457458],[38.163117,-122.455213],[38.163027,-122.45508],[38.163003,-122.455047],[38.162969,-122.455021],[38.16293,-122.455017],[38.162885,-122.455032],[38.16283,-122.455078],[38.162779,-122.455127],[38.162729,-122.455172],[38.162692,-122.455189],[38.162648,-122.455189],[38.162608,-122.455173],[38.162569,-122.455141],[38.162531,-122.455094],[38.162491,-122.45495],[38.162458,-122.454824],[38.162429,-122.454698],[38.162401,-122.454568],[38.16238,-122.454428],[38.162365,-122.454301],[38.162348,-122.45415],[38.162335,-122.453988],[38.162324,-122.453886],[38.162308,-122.4538],[38.162289,-122.453722],[38.162252,-122.453615],[38.162213,-122.453533],[38.162152,-122.453421],[38.162103,-122.453342],[38.162052,-122.453281],[38.161979,-122.4532],[38.161908,-122.453125],[38.161822,-122.453059],[38.161722,-122.452993],[38.161629,-122.452936],[38.161497,-122.452873],[38.161362,-122.45282],[38.161158,-122.452739],[38.160678,-122.452547],[38.160193,-122.452363],[38.15943,-122.452065],[38.15896,-122.451893],[38.15887,-122.451872],[38.158818,-122.451868],[38.15877,-122.451872],[38.158714,-122.451891],[38.158664,-122.451922],[38.158633,-122.451954],[38.158606,-122.451999],[38.158587,-122.452048],[38.158579,-122.452099],[38.158571,-122.452168],[38.158576,-122.452224],[38.158594,-122.452281],[38.158622,-122.452355],[38.158663,-122.452415],[38.158705,-122.452463],[38.158737,-122.452485],[38.158792,-122.452515],[38.159701,-122.452878],[38.16036,-122.453156],[38.160424,-122.453179],[38.16049,-122.453219],[38.160562,-122.453269],[38.160631,-122.453336],[38.160689,-122.453405],[38.160762,-122.453501],[38.161504,-122.4547],[38.161889,-122.4553],[38.161983,-122.455455],[38.162042,-122.455603],[38.162066,-122.455692],[38.162086,-122.455771],[38.162098,-122.455868],[38.162105,-122.455955],[38.162107,-122.456132],[38.162107,-122.456239],[38.16211,-122.457116],[38.162102,-122.457277],[38.162089,-122.457372],[38.162069,-122.45745],[38.162041,-122.457531],[38.161996,-122.457635],[38.161944,-122.457742],[38.161875,-122.457853],[38.16181,-122.457962],[38.161751,-122.45804],[38.161684,-122.45812],[38.161636,-122.45817],[38.161568,-122.458228],[38.161548,-122.458242],[38.161495,-122.458278],[38.161416,-122.458322],[38.161337,-122.458366],[38.161261,-122.458408],[38.161198,-122.458461],[38.161146,-122.458505],[38.161099,-122.458556],[38.161068,-122.458604],[38.161041,-122.458674],[38.161015,-122.458768],[38.161004,-122.458852],[38.160995,-122.458931],[38.160995,-122.458993],[38.161002,-122.459075],[38.161026,-122.459154],[38.161062,-122.45925],[38.161106,-122.459326],[38.16117,-122.459439],[38.161281,-122.459609],[38.161343,-122.459692],[38.161396,-122.459764],[38.161531,-122.459935],[38.161659,-122.460098],[38.161862,-122.46033],[38.161982,-122.460476],[38.162057,-122.460553],[38.162128,-122.460616],[38.162193,-122.46066],[38.16227,-122.460718],[38.162333,-122.460774],[38.162426,-122.460862],[38.162472,-122.460913],[38.162522,-122.460982],[38.162569,-122.461067],[38.162605,-122.461168],[38.162621,-122.461267],[38.162624,-122.461344],[38.162625,-122.461445],[38.162604,-122.461732],[38.162595,-122.461923],[38.162593,-122.462019],[38.162598,-122.462098],[38.162613,-122.462157],[38.162624,-122.462184],[38.162643,-122.462224],[38.162662,-122.462258],[38.162687,-122.462302],[38.162712,-122.462339],[38.162734,-122.462371],[38.162759,-122.462397],[38.162797,-122.462441],[38.16284,-122.462485],[38.163839,-122.463317],[38.163938,-122.463394],[38.164031,-122.46342],[38.164072,-122.463422],[38.164118,-122.463422],[38.164154,-122.463404],[38.164182,-122.463382],[38.16424,-122.463319],[38.164278,-122.46325],[38.164302,-122.463185],[38.164314,-122.463128],[38.164446,-122.462505],[38.164524,-122.462083],[38.164538,-122.461984],[38.164545,-122.461888],[38.164547,-122.4618],[38.164545,-122.461712],[38.164534,-122.461631],[38.164527,-122.461569],[38.164511,-122.461486],[38.164492,-122.461392],[38.164473,-122.461318],[38.164446,-122.461246],[38.164406,-122.461146],[38.164355,-122.461036],[38.164298,-122.460931],[38.16423,-122.46082],[38.164138,-122.460708],[38.164066,-122.460635],[38.163969,-122.460554],[38.163877,-122.460479],[38.162901,-122.459669],[38.16282,-122.459592],[38.162785,-122.459543],[38.162746,-122.459489],[38.162692,-122.459395],[38.162647,-122.45929],[38.162612,-122.459155],[38.162597,-122.459062],[38.162589,-122.45894],[38.162593,-122.45883],[38.162608,-122.458717],[38.162633,-122.458624],[38.162669,-122.458524],[38.162712,-122.458423],[38.162772,-122.458328],[38.162831,-122.458246],[38.16289,-122.458182],[38.162953,-122.458133],[38.163025,-122.458088],[38.163097,-122.458056],[38.163168,-122.458035],[38.163244,-122.458016],[38.163312,-122.458005],[38.163365,-122.457999],[38.163444,-122.458005],[38.163505,-122.458022],[38.163588,-122.458047],[38.163653,-122.458073],[38.163736,-122.458126],[38.163839,-122.458209],[38.163956,-122.458318],[38.164027,-122.458422],[38.164858,-122.459772],[38.165007,-122.460102],[38.165121,-122.460373],[38.166042,-122.462705],[38.166053,-122.462726],[38.166064,-122.462731],[38.166074,-122.46273],[38.166478,-122.462373],[38.166656,-122.462218],[38.166702,-122.462171],[38.166689,-122.462139],[38.166683,-122.462125],[38.166677,-122.462116],[38.166661,-122.46209],[38.166515,-122.461865],[38.166282,-122.461506],[38.166199,-122.461386]];
+
+    // Four balanced sectors and key timing gates
+    const SONOMA_GATES = [
+      { id: "start_finish", name: "Start / Finish Line", color: "#22c55e", lat: 38.16036, lon: -122.45316 },
+      { id: "sector_1", name: "Sector 1 (Carousel Midpoint)", color: "#38bdf8", lat: 38.16284, lon: -122.46249 },
+      { id: "sector_2", name: "Sector 2 (Esses Crest)", color: "#eab308", lat: 38.16486, lon: -122.45977 },
+      { id: "sector_3", name: "Sector 3 (T10 Sweeper)", color: "#a855f7", lat: 38.16312, lon: -122.45521 }
+    ];
+
+    // --- STATE MANAGEMENT ---
+    const TANK_CAPACITY = 14.0; // Gallons
+    let currentFuelGal = parseFloat(localStorage.getItem("pitwall_current_fuel") || "14.0");
+    let fuelLapsSinceFill = parseInt(localStorage.getItem("pitwall_fuel_laps") || "0");
+    let fuelMilesSinceFill = parseFloat(localStorage.getItem("pitwall_fuel_miles") || "0.0");
+    let measuredGalPerLap = parseFloat(localStorage.getItem("pitwall_gal_per_lap") || "0.45");
+    let measuredMpg = parseFloat(localStorage.getItem("pitwall_mpg") || "5.6");
+
+    let activeDriver = localStorage.getItem("pitwall_active_driver") || "Matt";
+    let stintStartTime = parseInt(localStorage.getItem("pitwall_stint_start") || Date.now().toString());
+    let stintPausedAt = parseInt(localStorage.getItem("pitwall_stint_paused_at") || "0");
+    let currentStatusText = localStorage.getItem("pitwall_status_text") || "";
+
+    // Lap timing state (Automated continuous loop)
+    let timingRunning = false;
+    let currentLapStartTime = 0;
+    let lapInterval = null;
+    let lapMaxSpeed = 0;
+    let lapSpeedSum = 0;
+    let lapSpeedCount = 0;
+    let bestLapTimeMs = Infinity;
+    let totalMiles = parseFloat(localStorage.getItem("pitwall_total_miles") || "0.0");
+    let lastLapFinishTime = 0;
+    let lastSectorGateTime = 0;
+    let currentSectorIndex = 1;
+    let currentLapSectors = [null, null, null, null];
+
+    let lapDatabase = JSON.parse(localStorage.getItem("race_team_laps") || "[]");
+
+    // --- DOM REFERENCES ---
+    const gpsBeacon = document.getElementById("gps-beacon");
+    const gpsStatusText = document.getElementById("gps-status-text");
+
+    const statusInput = document.getElementById("status-input");
+    const liveStatusText = document.getElementById("live-status-text");
+
+    const activeDriverName = document.getElementById("active-driver-name");
+    const activeDriverStintTime = document.getElementById("active-driver-stint-time");
+    const stintClockDisplay = document.getElementById("stint-clock-display");
+    const stintDriverDisplay = document.getElementById("stint-driver-display");
+
+    const fuelAddedInput = document.getElementById("fuel-added-input");
+    const projLapsRemain = document.getElementById("proj-laps-remain");
+    const projTimeRemain = document.getElementById("proj-time-remain");
+    const projBurnRate = document.getElementById("proj-burn-rate");
+    const fuelGaugeBar = document.getElementById("fuel-gauge-bar");
+
+    const lapClock = document.getElementById("lap-clock");
+    const valLapCount = document.getElementById("val-lap-count");
+    const valLastLap = document.getElementById("val-last-lap");
+    const valBestLap = document.getElementById("val-best-lap");
+
+    const valSpeed = document.getElementById("val-speed");
+    const valMiles = document.getElementById("val-miles");
+    const valFuelGal = document.getElementById("val-fuel-gal");
+    const telemSource = document.getElementById("telem-source");
+
+    // Continuous Watchdog & Speed State (Exact parity with Streamlabs HUD)
+    let lastGpsFixTimestamp = 0;
+    let lastGpsPacketWallTime = 0;
+    let latestGpsLat = 0;
+    let latestGpsLon = 0;
+    let latestGpsAcc = 0;
+    const SPEED_CUTOFF_MPH = 2.5;
+    let targetSpeed = 0;
+
+    const lapTableBody = document.getElementById("lap-table-body");
+    const tableLapCount = document.getElementById("table-lap-count");
+    const logList = document.getElementById("log-list");
+
+    // --- AUDIO TONES ---
+    const audioCtx = (typeof AudioContext !== 'undefined' || typeof webkitAudioContext !== 'undefined')
+      ? new (window.AudioContext || window.webkitAudioContext)()
+      : null;
+
+    function playChime(freq = 880, dur = 0.2) {
+      if (!audioCtx) return;
+      try {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + dur);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + dur);
+      } catch (e) {}
+    }
+
+    // --- YOUTUBE LIVE STREAM (READ-ONLY AUTO-SYNC FROM PIT CREW) ---
+    let savedYtUrl = "";
+
+    function extractYouTubeId(raw) {
+      const val = (raw || "").trim();
+      if (!val) return null;
+      if (/^[a-zA-Z0-9_-]{11}$/.test(val)) return val;
+      try {
+        const u = new URL(val.startsWith("http") ? val : "https://" + val);
+        if (u.hostname.includes("youtu.be")) {
+          const id = u.pathname.replace(/^\//, "").split("/")[0];
+          return /^[a-zA-Z0-9_-]{11}$/.test(id) ? id : null;
+        }
+        const vParam = u.searchParams.get("v");
+        if (vParam && /^[a-zA-Z0-9_-]{11}$/.test(vParam)) return vParam;
+        const match = u.pathname.match(/\/(?:embed|live|shorts|v)\/([a-zA-Z0-9_-]{11})/);
+        if (match) return match[1];
+      } catch (e) {}
+      return null;
+    }
+
+    function spawnYouTubePlayer(videoId) {
+      const setupBox = document.getElementById("yt-setup-box");
+      const playerWrap = document.getElementById("yt-player-wrap");
+      const badge = document.getElementById("yt-stream-badge");
+      if (!playerWrap) return;
+
+      playerWrap.innerHTML = `<iframe class="yt-player-frame" src="https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+      playerWrap.style.display = "flex";
+      if (setupBox) setupBox.style.display = "none";
+      if (badge) badge.textContent = "YouTube Live";
+    }
+
+    function clearYouTubePlayer() {
+      const setupBox = document.getElementById("yt-setup-box");
+      const playerWrap = document.getElementById("yt-player-wrap");
+      const badge = document.getElementById("yt-stream-badge");
+      if (playerWrap) {
+        playerWrap.innerHTML = "";
+        playerWrap.style.display = "none";
+      }
+      if (setupBox) setupBox.style.display = "flex";
+      if (badge) badge.textContent = "Waiting for Stream";
+    }
+
+    // --- LEAFLET SATELLITE MAP (LOCKABLE TACTICAL RADAR VIEW) ---
+    let map = null;
+    let mapLocked = true;
+    let zoomCtrl = null;
+    let trackBoundsRef = null;
+    let carIcon = null;
+    let carMarker = null;
+    let pathLine = null;
+
+    function applyMapLockState() {
+      if (!map) return;
+      const mapEl = document.getElementById("map");
+      const lockBtn = document.getElementById("btn-map-lock");
+      if (mapLocked) {
+        map.dragging.disable();
+        map.touchZoom.disable();
+        map.doubleClickZoom.disable();
+        map.scrollWheelZoom.disable();
+        map.boxZoom.disable();
+        map.keyboard.disable();
+        if (zoomCtrl) {
+          map.removeControl(zoomCtrl);
+          zoomCtrl = null;
+        }
+        if (mapEl) mapEl.classList.remove("map-unlocked");
+        if (lockBtn) {
+          lockBtn.innerHTML = "&#x1F512; Locked";
+          lockBtn.style.borderColor = "rgba(212, 175, 55, 0.25)";
+          lockBtn.style.color = "var(--mithril)";
+        }
+      } else {
+        map.dragging.enable();
+        map.touchZoom.enable();
+        map.doubleClickZoom.enable();
+        map.scrollWheelZoom.enable();
+        map.boxZoom.enable();
+        map.keyboard.enable();
+        if (!zoomCtrl && typeof L !== "undefined") {
+          zoomCtrl = L.control.zoom({ position: "topleft" }).addTo(map);
+        }
+        if (mapEl) mapEl.classList.add("map-unlocked");
+        if (lockBtn) {
+          lockBtn.innerHTML = "&#x1F513; Pan/Zoom";
+          lockBtn.style.borderColor = "var(--accent)";
+          lockBtn.style.color = "var(--accent-bright)";
+        }
+      }
+    }
+
+    function toggleMapLock() {
+      mapLocked = !mapLocked;
+      applyMapLockState();
+    }
+
+    function centerMapOnTrack() {
+      if (!map || !trackBoundsRef) return;
+      map.fitBounds(trackBoundsRef, { padding: [16, 16], animate: true });
+    }
+
+    function centerMapOnCar() {
+      if (!map || !latestGpsLat || !latestGpsLon) return;
+      if (mapLocked) {
+        mapLocked = false;
+        applyMapLockState();
+      }
+      map.setView([latestGpsLat, latestGpsLon], 16, { animate: true });
+    }
+
+    function initTrackMap() {
+      if (typeof L === "undefined") {
+        console.error("Leaflet (L) failed to load; map disabled so controls remain active.");
+        const mapEl = document.getElementById("map");
+        if (mapEl) {
+          mapEl.innerHTML = '<div style="display:flex;align-items:center;justify-content:center;height:100%;color:#94a3b8;font-size:13px;padding:20px;text-align:center;">Map library failed to load. Pit wall controls and telemetry remain active.</div>';
+        }
+        return;
+      }
+
+      try {
+        map = L.map("map", {
+          zoomSnap: 0.25,
+          zoomDelta: 0.25,
+          wheelPxPerZoomLevel: 180,
+          zoomControl: false,
+          scrollWheelZoom: false,
+          doubleClickZoom: false,
+          touchZoom: false,
+          boxZoom: false,
+          keyboard: false,
+          dragging: false,
+          attributionControl: false
+        });
+
+        // Explicitly lock all user panning & zoom controls
+        map.dragging.disable();
+        map.touchZoom.disable();
+        map.doubleClickZoom.disable();
+        map.scrollWheelZoom.disable();
+        map.boxZoom.disable();
+        map.keyboard.disable();
+
+        // Clean ESRI World Imagery (High-Res Satellite)
+        L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", {
+          maxZoom: 19
+        }).addTo(map);
+
+        // High-contrast outer track boundary casing (dark halo)
+        L.polyline(SONOMA_TRACK_OUTLINE, {
+          color: "#050811",
+          weight: 6,
+          opacity: 0.9,
+          lineCap: "round",
+          lineJoin: "round"
+        }).addTo(map);
+
+        // Inner vibrant raceway line (One Ring Gold)
+        const trackPolyline = L.polyline(SONOMA_TRACK_OUTLINE, {
+          color: "#d4af37",
+          weight: 3.5,
+          opacity: 1,
+          lineCap: "round",
+          lineJoin: "round"
+        }).addTo(map);
+
+        // Automatically zoom and fit tightly into the full 24 Hours of Lemons track boundary
+        const trackBounds = trackPolyline.getBounds();
+        trackBoundsRef = trackBounds;
+        map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
+
+        // Keep map locked & perfectly centered on window resize when locked
+        window.addEventListener("resize", () => {
+          if (map && mapLocked) map.fitBounds(trackBounds, { padding: [16, 16], animate: false });
+        });
+
+        // Gate Circles & Center Markers with Tooltips
+        SONOMA_GATES.forEach(gate => {
+          L.circle([gate.lat, gate.lon], {
+            radius: SONOMA_CONFIG.triggerRadiusMeters,
+            color: gate.color,
+            fillColor: gate.color,
+            fillOpacity: 0.22,
+            weight: 1.5,
+            dashArray: "3, 3"
+          }).addTo(map);
+
+          const marker = L.circleMarker([gate.lat, gate.lon], {
+            radius: 4,
+            color: "#ffffff",
+            fillColor: gate.color,
+            fillOpacity: 1,
+            weight: 1.5
+          }).addTo(map);
+
+          marker.bindTooltip(gate.name, {
+            permanent: false,
+            direction: "top",
+            className: "gate-tooltip"
+          });
+        });
+
+        // Car GPS Marker & Live Breadcrumb Trail
+        carIcon = L.divIcon({
+          className: 'custom-car-marker',
+          html: '<div style="background:#22c55e; width:14px; height:14px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 14px #22c55e;"></div>',
+          iconSize: [14, 14],
+          iconAnchor: [7, 7]
+        });
+        pathLine = L.polyline([], { color: '#38bdf8', weight: 4, opacity: 0.85 }).addTo(map);
+      } catch (err) {
+        console.error("Map initialization failed:", err);
+      }
+    }
+
+    initTrackMap();
+
+    // --- CAR STATUS CONTROL: ON TRACK / IN PITS / PENALTY ---
+    let carState = "track"; // "track" | "pit" | "penalty"
+    let inPits = false;
+
+    function applyCarStateUI(state) {
+      const btnTrack = document.getElementById("btn-state-track");
+      const btnPit = document.getElementById("btn-state-pit");
+      const btnPenalty = document.getElementById("btn-state-penalty");
+      if (btnTrack) btnTrack.classList.toggle("active", state === "track");
+      if (btnPit) btnPit.classList.toggle("active", state === "pit");
+      if (btnPenalty) btnPenalty.classList.toggle("active", state === "penalty");
+    }
+
+    function updateDriverUI() {
+      const heroTitle = document.getElementById("hero-driver-title");
+      const heroTag = document.getElementById("hero-driver-tag");
+
+      document.querySelectorAll(".driver-btn[id^='btn-driver-']").forEach(btn => {
+        btn.classList.toggle("active", btn.id === `btn-driver-${activeDriver}`);
+      });
+
+      if (carState === "pit") {
+        if (heroTitle) heroTitle.innerHTML = "&#x1F17F;&#xFE0F; Car Status";
+        if (heroTag) heroTag.textContent = "In Pits";
+        activeDriverName.textContent = "IN PITS";
+        activeDriverName.style.color = "#eab308";
+        stintDriverDisplay.textContent = "IN PITS";
+      } else if (carState === "penalty") {
+        if (heroTitle) heroTitle.innerHTML = "&#x26A0;&#xFE0F; Car Status";
+        if (heroTag) heroTag.textContent = "Penalty";
+        activeDriverName.textContent = "PENALTY";
+        activeDriverName.style.color = "#ef4444";
+        stintDriverDisplay.textContent = "PENALTY";
+      } else {
+        if (heroTitle) heroTitle.innerHTML = "&#x1F3CE;&#xFE0F; Active Driver";
+        if (heroTag) heroTag.textContent = "In Car";
+        activeDriverName.textContent = activeDriver.toUpperCase();
+        activeDriverName.style.color = "var(--accent-bright)";
+        stintDriverDisplay.textContent = activeDriver.toUpperCase();
+      }
+    }
+
+    function updateFuelUI() {
+      const pct = Math.max(0, Math.min(100, Math.round((currentFuelGal / TANK_CAPACITY) * 100)));
+      fuelGaugeBar.style.width = `${pct}%`;
+      fuelGaugeBar.className = "fuel-gauge-fill";
+      if (pct <= 20) fuelGaugeBar.classList.add("crit");
+      else if (pct <= 40) fuelGaugeBar.classList.add("warn");
+
+      valFuelGal.innerHTML = `${currentFuelGal.toFixed(1)} <span style="font-size:11px; color:#94a3b8;">G</span>`;
+
+      // Project laps and time remaining
+      const rate = measuredGalPerLap > 0 ? measuredGalPerLap : 0.45;
+      const lapsLeft = Math.max(0, Math.floor(currentFuelGal / rate));
+      
+      const avgLapSec = 125; // ~2:05 Sonoma pace
+      const minsLeft = Math.round((lapsLeft * avgLapSec) / 60);
+
+      projLapsRemain.textContent = `~${lapsLeft} LAPS`;
+      projTimeRemain.textContent = `~${minsLeft} MINS`;
+      projBurnRate.textContent = `${rate.toFixed(2)} G/Lap (${measuredMpg.toFixed(1)} MPG)`;
+
+      if (lapsLeft <= 4) {
+        projLapsRemain.className = "fuel-stat-value alert";
+        projLapsRemain.textContent = `🚨 BOX! ~${lapsLeft} LAPS`;
+      } else if (lapsLeft <= 8) {
+        projLapsRemain.className = "fuel-stat-value warn";
+      } else {
+        projLapsRemain.className = "fuel-stat-value good";
+      }
+    }
+    // --- DISTANCE HELPER (READ-ONLY) ---
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      const R = 6371000;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function formatSectorMs(ms) {
+      if (ms === null || ms === undefined || isNaN(ms) || ms <= 0) return "--";
+      if (ms >= 60000) return formatTimeMs(ms);
+      const sec = Math.floor(ms / 1000);
+      const hundredths = Math.floor((ms % 1000) / 10);
+      return `${String(sec).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
+    }
+
+    function formatTimeMs(ms) {
+      if (!ms || ms <= 0) return "00:00.00";
+      const min = Math.floor(ms / 60000);
+      const sec = Math.floor((ms % 60000) / 1000);
+      const hundredths = Math.floor((ms % 1000) / 10);
+      return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}.${String(hundredths).padStart(2, '0')}`;
+    }
+
+    function renderLapTable() {
+      tableLapCount.textContent = lapDatabase.length;
+      if (lapDatabase.length === 0) {
+        lapTableBody.innerHTML = `<tr><td colspan="9" style="text-align:center; color:#64748b; padding:16px;">Automated GPS timing active.<br>Waiting for car to complete Lap 1...</td></tr>`;
+        return;
+      }
+
+      lapTableBody.innerHTML = lapDatabase.slice(0, 50).map(lap => {
+        const secs = Array.isArray(lap.sectors) ? lap.sectors : [
+          lap.s1 || "--",
+          lap.s2 || "--",
+          lap.s3 || "--",
+          lap.s4 || "--"
+        ];
+        return `
+          <tr class="${lap.isBest ? 'best-lap' : ''}">
+            <td style="font-weight:800;">#${lap.lapNum}</td>
+            <td>${lap.driver}</td>
+            <td style="font-weight:700; color:${lap.isBest ? '#4ade80' : '#fff'};">${lap.timeFormatted}</td>
+            <td style="color:#38bdf8;">${secs[0] || "--"}</td>
+            <td style="color:#eab308;">${secs[1] || "--"}</td>
+            <td style="color:#c084fc;">${secs[2] || "--"}</td>
+            <td style="color:#4ade80;">${secs[3] || "--"}</td>
+            <td>${lap.topSpeed} MPH</td>
+            <td>${lap.fuelUsed}G</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+        function addLogEntry(text) {
+      if (!text) return;
+      const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      const row = document.createElement("div");
+      row.className = "log-row";
+      row.innerHTML = `<span class="log-time">[${timeStr}]</span> <span class="log-msg">${text}</span>`;
+      logList.prepend(row);
+    }
+
+    function exportLapsCsv() {
+      if (lapDatabase.length === 0) {
+        alert("No laps to export yet.");
+        return;
+      }
+      let csv = "Lap,Driver,Time,TimeMs,S1,S2,S3,S4,TopMph,AvgMph,FuelUsedGal\n";
+      lapDatabase.forEach(l => {
+        const secs = Array.isArray(l.sectors) ? l.sectors : [l.s1 || "--", l.s2 || "--", l.s3 || "--", l.s4 || "--"];
+        csv += `${l.lapNum},"${l.driver}",${l.timeFormatted},${l.timeMs},${secs[0] || "--"},${secs[1] || "--"},${secs[2] || "--"},${secs[3] || "--"},${l.topSpeed},${l.avgSpeed},${l.fuelUsed}\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `sonoma_lemons_laps_${Date.now()}.csv`;
+      a.click();
+    }
+
+    // --- STINT CLOCK TICKER ---
+    function renderStintClock() {
+      const effectiveNow = (carState !== "track" && stintPausedAt > 0) ? stintPausedAt : Date.now();
+      const elapsedMs = Math.max(0, effectiveNow - stintStartTime);
+      const hrs = Math.floor(elapsedMs / 3600000);
+      const mins = Math.floor((elapsedMs % 3600000) / 60000);
+      const secs = Math.floor((elapsedMs % 60000) / 1000);
+      const timeStr = `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+      activeDriverStintTime.textContent = timeStr;
+      stintClockDisplay.textContent = timeStr;
+
+      // Update Stint Bar Fill and Lemons 2h Max Countdown
+      const heroStintFill = document.getElementById("hero-stint-fill");
+      const heroStintRemain = document.getElementById("hero-stint-remain");
+      if (heroStintFill) {
+        const pct = Math.min(100, (elapsedMs / 7200000) * 100);
+        heroStintFill.style.width = `${pct}%`;
+        if (pct >= 95) heroStintFill.style.background = "#ef4444";
+        else if (pct >= 85) heroStintFill.style.background = "#eab308";
+        else heroStintFill.style.background = "linear-gradient(90deg, #d4af37, #f59e0b)";
+      }
+      if (heroStintRemain) {
+        const remMs = Math.max(0, 7200000 - elapsedMs);
+        const remH = Math.floor(remMs / 3600000);
+        const remM = Math.floor((remMs % 3600000) / 60000);
+        heroStintRemain.textContent = (carState !== "track")
+          ? `${remH}h ${remM}m REMAIN (PAUSED)`
+          : `${remH}h ${remM}m REMAIN`;
+      }
+
+      // Lemons 2-Hour Stint Rule Warning (1h45m warn, 1h55m danger)
+      if (elapsedMs >= 6900000) { // 1h 55m
+        stintClockDisplay.style.color = "#ef4444";
+      } else if (elapsedMs >= 6300000) { // 1h 45m
+        stintClockDisplay.style.color = "#eab308";
+      } else {
+        stintClockDisplay.style.color = "#ffffff";
+      }
+    }
+    setInterval(renderStintClock, 1000);
+
+    // --- INGEST TELEMETRY FROM FIREBASE DATABASE (EXACT HUD PARITY) ---
+    let latestFirebaseRoot = null;
+
+    function ingestTelemetryRoot(root) {
+      if (!root) return;
+      latestFirebaseRoot = root;
+
+      if (root.eventName && root.eventName !== currentEventName) {
+        currentEventName = root.eventName;
+        currentEventSlug = root.eventSlug || slugifyEvent(currentEventName);
+        localStorage.setItem("pitwall_event_name", currentEventName);
+        localStorage.setItem("pitwall_event_slug", currentEventSlug);
+        updateEventBadgeUI();
+      }
+
+      const incomingYtUrl = (root.youtubeUrl || "").trim();
+      if (incomingYtUrl !== savedYtUrl) {
+        savedYtUrl = incomingYtUrl;
+        const ytId = extractYouTubeId(savedYtUrl);
+        if (ytId) {
+          spawnYouTubePlayer(ytId);
+        } else {
+          clearYouTubePlayer();
+        }
+      }
+
+      const autox = root.autox || {};
+
+      // 1. Driver Name from DB (ignore status strings like "In Pits" / "Penalty")
+      const incomingDriver = (root.driver || autox.driver || "").trim();
+      const incomingDriverLower = incomingDriver.toLowerCase();
+      if (incomingDriver && incomingDriverLower !== "in pits" && incomingDriverLower !== "penalty" && incomingDriver.toUpperCase() !== activeDriver.toUpperCase()) {
+        const matched = ["Matt", "Jeff", "Liam", "Ryan", "Tony"].find(d => d.toLowerCase() === incomingDriverLower);
+        activeDriver = matched || incomingDriver;
+        localStorage.setItem("pitwall_active_driver", activeDriver);
+        updateDriverUI();
+      }
+
+      // Sync Stint Start & Pause Time from DB
+      if (root.stintStartTime) {
+        const sTime = Number(root.stintStartTime);
+        if (sTime > 0 && Math.abs(sTime - stintStartTime) > 5000) {
+          stintStartTime = sTime;
+          localStorage.setItem("pitwall_stint_start", stintStartTime.toString());
+        }
+      }
+      if (root.stintPausedAt !== undefined) {
+        const pTime = Number(root.stintPausedAt) || 0;
+        if (pTime !== stintPausedAt) {
+          stintPausedAt = pTime;
+          if (stintPausedAt > 0) {
+            localStorage.setItem("pitwall_stint_paused_at", stintPausedAt.toString());
+          } else {
+            localStorage.removeItem("pitwall_stint_paused_at");
+          }
+          renderStintClock();
+        }
+      }
+
+      // 2. Status Updates / Notes from DB
+      const statusUpdate = (root.statusText || root.status || root.notes || (autox && (autox.notes || autox.statusText || autox.status)) || "").trim();
+      if (statusUpdate && statusUpdate !== currentStatusText) {
+        currentStatusText = statusUpdate;
+        liveStatusText.textContent = currentStatusText;
+        localStorage.setItem("pitwall_status_text", currentStatusText);
+      } else if (!statusUpdate && currentStatusText) {
+        currentStatusText = "";
+        liveStatusText.textContent = "No status set";
+        localStorage.removeItem("pitwall_status_text");
+      }
+
+      // Car status to sync the 3 state buttons (On Track / In Pits / Penalty)
+      if (root.carState !== undefined || root.pitState !== undefined || root.inPits !== undefined) {
+        const rawState = (root.carState || root.pitState || "").toString().toLowerCase();
+        let nextState = carState;
+        if (rawState === "penalty") {
+          nextState = "penalty";
+        } else if (rawState === "pit" || rawState === "pits") {
+          nextState = "pit";
+        } else if (rawState === "track") {
+          nextState = "track";
+        } else if (root.inPits !== undefined) {
+          nextState = (root.inPits === true || root.inPits === "true") ? "pit" : "track";
+        }
+        if (nextState !== carState) {
+          carState = nextState;
+          inPits = carState !== "track";
+          if (carState !== "track" && stintPausedAt === 0) {
+            stintPausedAt = Date.now();
+            localStorage.setItem("pitwall_stint_paused_at", stintPausedAt.toString());
+          } else if (carState === "track" && stintPausedAt > 0 && root.stintPausedAt === undefined) {
+            stintPausedAt = 0;
+            localStorage.removeItem("pitwall_stint_paused_at");
+          }
+          applyCarStateUI(carState);
+          updateDriverUI();
+          renderStintClock();
+        }
+      }
+
+      // 3. Fuel Provisions from DB
+      if (root.fuel) {
+        if (root.fuel.currentFuel !== undefined) {
+          currentFuelGal = Number(root.fuel.currentFuel);
+          localStorage.setItem("pitwall_current_fuel", currentFuelGal.toString());
+        }
+        if (root.fuel.galPerLap !== undefined && Number(root.fuel.galPerLap) > 0) {
+          measuredGalPerLap = Number(root.fuel.galPerLap);
+          localStorage.setItem("pitwall_gal_per_lap", measuredGalPerLap.toString());
+        }
+        if (root.fuel.mpg !== undefined && Number(root.fuel.mpg) > 0) {
+          measuredMpg = Number(root.fuel.mpg);
+          localStorage.setItem("pitwall_mpg", measuredMpg.toString());
+        }
+        updateFuelUI();
+      }
+
+      // 4. Lap Timing & Running Stopwatch from DB (exact HUD parity)
+      if (root.lapStartTime) {
+        currentLapStartTime = Number(root.lapStartTime);
+        timingRunning = true;
+      } else if (autox.startTime && autox.state === "RUNNING") {
+        currentLapStartTime = Number(autox.startTime);
+        timingRunning = true;
+      } else if (autox.state === "STOPPED" || autox.state === "SAVED" || autox.rawFormatted || autox.finalFormatted) {
+        timingRunning = false;
+        lapClock.textContent = autox.finalFormatted || autox.rawFormatted || formatTimeMs(autox.finalTimeMs || autox.rawTimeMs || 0);
+      }
+
+      // 5. Chronicle of Laps from DB
+      if (root.laps && typeof root.laps === "object") {
+        const entries = Object.entries(root.laps);
+        if (entries.length > 0) {
+          const parsed = entries.map(([key, val], idx) => {
+            const ms = Number(val.timeMs || val.finalTimeMs || val.rawTimeMs || 0);
+            const formatted = val.timeFormatted || val.finalFormatted || val.rawFormatted || formatTimeMs(ms);
+            const num = Number(val.lapNum || val.runNum || (idx + 1));
+            const drv = val.driver || "Driver";
+            const top = val.topSpeed || val.topMph || val.speed || "--";
+            const fuel = val.fuelUsed || val.fuel || (measuredGalPerLap ? measuredGalPerLap.toFixed(2) : "0.45");
+            const ts = Number(val.timestamp || 0);
+            const sectors = Array.isArray(val.sectors)
+              ? val.sectors
+              : (Array.isArray(val.sectorsMs) ? val.sectorsMs.map(s => formatSectorMs(s)) : [
+                  val.s1 || "--",
+                  val.s2 || "--",
+                  val.s3 || "--",
+                  val.s4 || "--"
+                ]);
+            return {
+              key,
+              lapNum: num,
+              driver: drv,
+              timeMs: ms,
+              timeFormatted: formatted,
+              sectorsMs: Array.isArray(val.sectorsMs) ? val.sectorsMs : null,
+              sectors: sectors,
+              topSpeed: top,
+              fuelUsed: fuel,
+              timestamp: ts
+            };
+          });
+
+          // Sort newest first
+          parsed.sort((a, b) => (b.timestamp || b.lapNum) - (a.timestamp || a.lapNum));
+
+          // Determine best valid lap
+          const validTimes = parsed.filter(p => p.timeMs > 25000 && p.timeMs < 600000);
+          if (validTimes.length > 0) {
+            bestLapTimeMs = Math.min(...validTimes.map(p => p.timeMs));
+            parsed.forEach(p => { p.isBest = (p.timeMs === bestLapTimeMs); });
+          }
+
+          lapDatabase = parsed;
+          valLapCount.textContent = lapDatabase.length;
+          valLastLap.textContent = lapDatabase[0].timeFormatted;
+          valBestLap.textContent = (bestLapTimeMs !== Infinity) ? formatTimeMs(bestLapTimeMs) : (root.bestLapFormatted || "--:--.--");
+          renderLapTable();
+        }
+      } else if (root.lapNum === 0 && !root.laps && lapDatabase.length > 0) {
+        lapDatabase = [];
+        bestLapTimeMs = Infinity;
+        localStorage.setItem("race_team_laps", "[]");
+        valLapCount.textContent = "0";
+        valLastLap.textContent = "--:--.--";
+        valBestLap.textContent = "--:--.--";
+        renderLapTable();
+      } else if (root.lapNum !== undefined || root.runNum !== undefined) {
+        valLapCount.textContent = root.lapNum || root.runNum;
+      }
+      if (root.lastLapFormatted) valLastLap.textContent = root.lastLapFormatted;
+      if (root.bestLapFormatted) valBestLap.textContent = root.bestLapFormatted;
+
+      // 6. Ingest Speed & GPS Fix (Sorted newest first, unit conversion, cutoff)
+      let telem = root;
+      if (root.lat === undefined && root.latitude === undefined) {
+        const keys = Object.keys(root).filter(k => typeof root[k] === 'object' && root[k] !== null && k !== 'autox' && k !== 'laps' && k !== 'fuel' && k !== 'gates' && k !== 'stints' && k !== 'pitstops');
+        if (keys.length > 0) {
+          keys.sort((a, b) => {
+            const timeA = Number(root[a].lastGpsTimestamp || root[a].deviceTimestamp || (root[a].tst ? root[a].tst * 1000 : 0) || root[a].timestamp || 0);
+            const timeB = Number(root[b].lastGpsTimestamp || root[b].deviceTimestamp || (root[b].tst ? root[b].tst * 1000 : 0) || root[b].timestamp || 0);
+            return timeA - timeB;
+          });
+          telem = root[keys[keys.length - 1]];
+        }
+      }
+
+      // Speed calculation
+      let calcMph = 0;
+      if (telem.speed !== undefined && telem.speed !== null) {
+        calcMph = Number(telem.speed);
+      } else if (telem.vel !== undefined && telem.vel !== null) {
+        calcMph = Number(telem.vel) * 0.621371;
+      }
+      if (calcMph < SPEED_CUTOFF_MPH || isNaN(calcMph)) {
+        calcMph = 0;
+      }
+      targetSpeed = calcMph;
+      valSpeed.innerHTML = `${Math.round(calcMph)} <span class="hero-unit">MPH</span>`;
+
+      if (telemSource && (telem.source || telem.topic || telem.tid)) {
+        telemSource.textContent = (telem.source || telem.tid || "GPS").toUpperCase();
+      }
+
+      // Total Miles / Odometer from DB
+      if (root.totalMiles !== undefined && Number(root.totalMiles) > 0) {
+        totalMiles = Number(root.totalMiles);
+        valMiles.textContent = totalMiles.toFixed(1);
+      }
+
+      // GPS Coordinates & Status
+      const rawLat = telem.latitude !== undefined ? telem.latitude : telem.lat;
+      const rawLon = telem.longitude !== undefined ? telem.longitude : telem.lon;
+      const rawAcc = telem.accuracy !== undefined ? telem.accuracy : (telem.acc || 0);
+      const accNum = Math.round(Number(rawAcc) || 0);
+      const ts = Number(telem.lastGpsTimestamp || telem.deviceTimestamp || (telem.tst ? telem.tst * 1000 : 0) || Date.now());
+
+      if (rawLat && rawLon && !isNaN(rawLat) && !isNaN(rawLon) && Number(rawLat) !== 0 && Number(rawLon) !== 0) {
+        const nextLat = Number(rawLat);
+        const nextLon = Number(rawLon);
+        const isNewFix = (ts > 0 && ts !== lastGpsFixTimestamp) || nextLat !== latestGpsLat || nextLon !== latestGpsLon;
+
+        if (lastGpsFixTimestamp !== 0 && isNewFix) {
+          lastGpsPacketWallTime = Date.now();
+        } else if (lastGpsFixTimestamp === 0 && ts > 0 && (Date.now() - ts) < 5000) {
+          lastGpsPacketWallTime = ts;
+        }
+
+        lastGpsFixTimestamp = ts;
+        latestGpsLat = nextLat;
+        latestGpsLon = nextLon;
+        latestGpsAcc = accNum;
+
+        if (map && typeof L !== "undefined") {
+          const pos = [latestGpsLat, latestGpsLon];
+          if (!carMarker) {
+            carMarker = L.marker(pos, { icon: carIcon }).addTo(map);
+          } else {
+            carMarker.setLatLng(pos);
+          }
+          if (pathLine && isNewFix) {
+            pathLine.addLatLng(pos);
+            if (pathLine.getLatLngs().length > 300) {
+              pathLine.setLatLngs(pathLine.getLatLngs().slice(-300));
+            }
+          }
+        }
+
+        // Pass to automated timing loop only on fresh fixes
+        if (isNewFix) {
+          evaluateAutomatedGpsTiming(latestGpsLat, latestGpsLon, calcMph, ts);
+        }
+      }
+
+      checkGpsWatchdog();
+      const splashEl = document.getElementById("event-splash");
+      if (splashEl && !splashEl.classList.contains("hidden")) {
+        renderEventHistory();
+      }
+    }
+
+    // --- 1. REALTIME WEBSOCKET LISTENER ---
+    if (db) {
+      db.on("value", (snap) => {
+        ingestTelemetryRoot(snap.val());
+      }, (err) => {
+        console.error("Firebase DB read error:", err);
+        gpsBeacon.className = "status-beacon";
+        gpsStatusText.textContent = "GPS AUTH ERROR";
+      });
+    }
+
+    // --- 2. HTTP REST POLLING FALLBACK (BYPASSES WEBSOCKET SLEEP & BLOCKED SDK) ---
+    const FIREBASE_REST_URL = "https://fiero-telemetry-default-rtdb.firebaseio.com/raceTelemetry.json";
+    let isFetchingFallback = false;
+    async function fetchTelemetryFallback() {
+      if (isFetchingFallback) return;
+      isFetchingFallback = true;
+      try {
+        const res = await fetch(FIREBASE_REST_URL, { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          ingestTelemetryRoot(data);
+        }
+      } catch (e) {
+      } finally {
+        isFetchingFallback = false;
+      }
+    }
+    fetchTelemetryFallback();
+    setInterval(fetchTelemetryFallback, 2000);
+
+    // --- 3. CONTINUOUS GPS WATCHDOG (GREEN < 5s, YELLOW < 12s, RED > 12s) ---
+    function formatAgeShort(ms) {
+      const sec = Math.max(0, Math.round(ms / 1000));
+      if (sec < 60) return `${sec}s ago`;
+      const min = Math.round(sec / 60);
+      if (min < 60) return `${min}m ago`;
+      const hr = Math.round(min / 60);
+      return `${hr}h ago`;
+    }
+
+    function checkGpsWatchdog() {
+      const now = Date.now();
+      const cardGps = document.getElementById("card-gps-status");
+
+      if (!lastGpsFixTimestamp && !lastGpsPacketWallTime) {
+        gpsBeacon.className = "status-beacon";
+        gpsStatusText.textContent = "GPS FEED SEARCHING";
+        if (cardGps) {
+          cardGps.style.color = "#94a3b8";
+          cardGps.textContent = "● GPS SEARCHING";
+        }
+        return;
+      }
+
+      const ageMs = lastGpsPacketWallTime > 0
+        ? Math.max(0, now - lastGpsPacketWallTime)
+        : Math.max(0, now - lastGpsFixTimestamp);
+
+      const distFromTrackKm = (latestGpsLat && latestGpsLon)
+        ? getDistanceMeters(latestGpsLat, latestGpsLon, SONOMA_CONFIG.center[0], SONOMA_CONFIG.center[1]) / 1000
+        : 0;
+      const offSiteTag = distFromTrackKm > 5 ? " (OFF-SITE)" : "";
+
+      if (ageMs < 5000) {
+        gpsBeacon.className = "status-beacon online";
+        gpsStatusText.textContent = `GPS LIVE ±${latestGpsAcc}m${offSiteTag}`;
+        if (cardGps) {
+          cardGps.style.color = "#22c55e";
+          cardGps.textContent = `● GPS LIVE${offSiteTag}`;
+        }
+      } else if (ageMs < 12000) {
+        const lagSec = Math.round(ageMs / 1000);
+        gpsBeacon.className = "status-beacon warning";
+        gpsStatusText.textContent = `GPS DELAY (${lagSec}s)`;
+        if (cardGps) {
+          cardGps.style.color = "#eab308";
+          cardGps.textContent = `● GPS DELAY (${lagSec}s)`;
+        }
+      } else {
+        const ago = formatAgeShort(ageMs);
+        gpsBeacon.className = "status-beacon";
+        gpsStatusText.textContent = `GPS OFFLINE (${ago})`;
+        if (cardGps) {
+          cardGps.style.color = "#ef4444";
+          cardGps.textContent = `● GPS OFFLINE (${ago})`;
+        }
+      }
+    }
+    setInterval(checkGpsWatchdog, 500);
+
+    // --- 4. 60 FPS STOPWATCH TICKER (IDENTICAL TO HUD ANIMATE LOOP) ---
+    function timerTick() {
+      if (timingRunning && currentLapStartTime > 0) {
+        const elapsed = Math.max(0, Date.now() - currentLapStartTime);
+        lapClock.textContent = formatTimeMs(elapsed);
+      }
+      requestAnimationFrame(timerTick);
+    }
+    requestAnimationFrame(timerTick);
+    // --- ACTIVE EVENT LABEL (READ-ONLY) ---
+    let currentEventName = "Sonoma 24h â€¢ Arse-Freeze-Apalooza";
+    let currentEventSlug = "sonoma-24h-default";
+    function updateEventBadgeUI() {
+      const badge = document.getElementById("header-event-badge");
+      if (badge) {
+        badge.textContent = `${currentEventName} â€¢ 2.54-Mile Circuit`;
+      }
+    }
+    function slugifyEvent(name) {
+      return (name || "event").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "event";
+    }
+
+    // --- INITIALIZATION (DIRECT TO ACTIVE EVENT, READ-ONLY) ---
+    updateEventBadgeUI();
+    updateDriverUI();
+    renderStintClock();
+    updateFuelUI();
+    renderLapTable();
+    valMiles.textContent = totalMiles.toFixed(1);
+    liveStatusText.textContent = currentStatusText || "No status set";
+    if (lapDatabase.length > 0) {
+      valLapCount.textContent = lapDatabase.length;
+      valLastLap.textContent = lapDatabase[0].timeFormatted;
+      bestLapTimeMs = Math.min(...lapDatabase.map(l => l.timeMs));
+      valBestLap.textContent = formatTimeMs(bestLapTimeMs);
+    }
+  </script>
+</body>
+</html>
