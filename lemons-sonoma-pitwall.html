@@ -1710,9 +1710,12 @@
     applyCarIconMode(useCarIcon);
     initTrackMap();
 
-    // --- CAR STATUS CONTROL: ON TRACK / IN PITS / PENALTY ---
+    // --- CAR STATUS CONTROL: ON TRACK / IN PITS / PENALTY (MANUAL + AUTO GPS) ---
     let carState = "track"; // "track" | "pit" | "penalty"
     let inPits = false;
+    let manualStateOverrideUntil = 0;
+    let pitSlowSinceMs = 0;
+    let trackFastCount = 0;
 
     function applyCarStateUI(state) {
       const btnTrack = document.getElementById("btn-state-track");
@@ -1723,9 +1726,13 @@
       if (btnPenalty) btnPenalty.classList.toggle("active", state === "penalty");
     }
 
-    function setCarState(state) {
+    function setCarState(state, isAuto = false) {
       const normalized = (state === "pit" || state === "pits") ? "pit" : (state === "penalty" ? "penalty" : "track");
+      if (isAuto && normalized === carState) return;
       const now = Date.now();
+      if (!isAuto) {
+        manualStateOverrideUntil = now + 15000;
+      }
 
       if (normalized === "track" && carState !== "track") {
         // Resume stint timer from where it paused
@@ -1743,6 +1750,8 @@
 
       carState = normalized;
       inPits = normalized !== "track";
+      pitSlowSinceMs = 0;
+      trackFastCount = 0;
       applyCarStateUI(normalized);
       updateDriverUI();
       renderStintClock();
@@ -1764,10 +1773,11 @@
         lapSpeedCount = 0;
       }
 
+      const prefix = isAuto ? "🛰️ Auto GPS " : "";
       const stateLabels = {
-        track: "🏎️ Car Status: On Track",
-        pit: "🅿️ Car Status: In Pits",
-        penalty: "⚠️ Car Status: Penalty"
+        track: `${prefix}🏎️ Car Status: On Track`,
+        pit: `${prefix}🅿️ Car Status: In Pits`,
+        penalty: `${prefix}⚠️ Car Status: Penalty`
       };
 
       // Sync to Firebase for HUD & all pit wall devices
@@ -1789,6 +1799,44 @@
         });
 
       dbWrite("PATCH", "autox", payload).catch(() => {});
+    }
+
+    function evaluateAutoPitState(lat, lon, speedMph, now) {
+      if (Date.now() < manualStateOverrideUntil) return;
+      const distFromTrack = getDistanceMeters(lat, lon, SONOMA_CONFIG.center[0], SONOMA_CONFIG.center[1]);
+      if (distFromTrack > 2500) return; // Ignore off-site test coordinates
+
+      const distPitIn = getDistanceMeters(lat, lon, 38.16019, -122.45236);
+      const distPitMid = getDistanceMeters(lat, lon, 38.16105, -122.45470);
+      const distPitOut = getDistanceMeters(lat, lon, 38.16199, -122.45763);
+      const s1Gate = SONOMA_GATES.find(g => g.id === "sector_1");
+      const distS1 = s1Gate ? getDistanceMeters(lat, lon, s1Gate.lat, s1Gate.lon) : 9999;
+
+      const inPitCorridor = distPitIn <= 55 || distPitMid <= 65 || distPitOut <= 55;
+      const nearPaddock = distPitMid <= 400;
+
+      if (carState === "track") {
+        // Detect pit entry or stopped car in pit/paddock
+        if ((inPitCorridor && speedMph <= 30) || (nearPaddock && speedMph < 3)) {
+          if (!pitSlowSinceMs) pitSlowSinceMs = now;
+          if ((now - pitSlowSinceMs) >= 6000) {
+            setCarState("pit", true);
+          }
+        } else {
+          pitSlowSinceMs = 0;
+        }
+      } else {
+        // Auto switch back On Track when car exits pit lane or accelerates to racing speed
+        const exitingPits = (carState === "pit") && ((distPitOut <= 35 || distS1 <= 35) && speedMph >= 25);
+        if (speedMph >= 36) {
+          trackFastCount++;
+        } else {
+          trackFastCount = 0;
+        }
+        if (exitingPits || trackFastCount >= 2) {
+          setCarState("track", true);
+        }
+      }
     }
 
     // --- ACTION 1: CURRENT STATUS TEXT BOX (INDEPENDENT) ---
@@ -2549,8 +2597,9 @@
           }
         }
 
-        // Pass to automated timing loop only on fresh fixes
+        // Auto-detect On Track vs In Pits & run automated timing loop on fresh fixes
         if (isNewFix) {
+          evaluateAutoPitState(latestGpsLat, latestGpsLon, calcMph, ts);
           evaluateAutomatedGpsTiming(latestGpsLat, latestGpsLon, calcMph, ts);
         }
       }
