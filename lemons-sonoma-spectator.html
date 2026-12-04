@@ -1264,6 +1264,44 @@
 
     // --- YOUTUBE LIVE STREAM (READ-ONLY AUTO-SYNC FROM PIT CREW) ---
     let savedYtUrl = "";
+    let ytPlayerInstance = null;
+    let ytApiRequested = false;
+
+    function ensureYouTubeApiLoaded(onReadyCb) {
+      if (window.YT && window.YT.Player) {
+        onReadyCb();
+        return;
+      }
+      window._pendingYtInit = onReadyCb;
+      if (!ytApiRequested) {
+        ytApiRequested = true;
+        window.onYouTubeIframeAPIReady = function () {
+          if (typeof window._pendingYtInit === "function") {
+            const cb = window._pendingYtInit;
+            window._pendingYtInit = null;
+            cb();
+          }
+        };
+        const tag = document.createElement("script");
+        tag.src = "https://www.youtube.com/iframe_api";
+        tag.async = true;
+        document.head.appendChild(tag);
+      }
+    }
+
+    function seekToLiveEdgeIfLive(player) {
+      try {
+        const vData = typeof player.getVideoData === "function" ? player.getVideoData() : null;
+        const isLiveStream = Boolean((vData && vData.isLive) || (savedYtUrl && savedYtUrl.includes("/live/")));
+        const dur = typeof player.getDuration === "function" ? player.getDuration() : 0;
+        const cur = typeof player.getCurrentTime === "function" ? player.getCurrentTime() : 0;
+        if (isLiveStream && dur > 5 && (dur - cur) > 10) {
+          player.seekTo(dur, true);
+          return true;
+        }
+      } catch (e) {}
+      return false;
+    }
 
     function extractYouTubeId(raw) {
       const val = (raw || "").trim();
@@ -1289,16 +1327,47 @@
       const badge = document.getElementById("yt-stream-badge");
       if (!playerWrap) return;
 
-      playerWrap.innerHTML = `<iframe class="yt-player-frame" src="https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&rel=0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
+      if (ytPlayerInstance && typeof ytPlayerInstance.destroy === "function") {
+        try { ytPlayerInstance.destroy(); } catch (e) {}
+        ytPlayerInstance = null;
+      }
+
+      playerWrap.innerHTML = `<iframe id="yt-player-iframe" class="yt-player-frame" src="https://www.youtube.com/embed/${videoId}?autoplay=1&mute=1&rel=0&playsinline=1&enablejsapi=1" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" allowfullscreen></iframe>`;
       playerWrap.style.display = "flex";
       if (setupBox) setupBox.style.display = "none";
       if (badge) badge.textContent = "YouTube Live";
+
+      let didSeekToLive = false;
+      ensureYouTubeApiLoaded(() => {
+        const iframeEl = document.getElementById("yt-player-iframe");
+        if (!iframeEl || !window.YT || !window.YT.Player) return;
+        try {
+          ytPlayerInstance = new YT.Player("yt-player-iframe", {
+            events: {
+              onReady: (e) => {
+                if (!didSeekToLive) {
+                  didSeekToLive = seekToLiveEdgeIfLive(e.target);
+                }
+              },
+              onStateChange: (e) => {
+                if (!didSeekToLive && e.data === YT.PlayerState.PLAYING) {
+                  didSeekToLive = seekToLiveEdgeIfLive(e.target);
+                }
+              }
+            }
+          });
+        } catch (err) {}
+      });
     }
 
     function clearYouTubePlayer() {
       const setupBox = document.getElementById("yt-setup-box");
       const playerWrap = document.getElementById("yt-player-wrap");
       const badge = document.getElementById("yt-stream-badge");
+      if (ytPlayerInstance && typeof ytPlayerInstance.destroy === "function") {
+        try { ytPlayerInstance.destroy(); } catch (e) {}
+        ytPlayerInstance = null;
+      }
       if (playerWrap) {
         playerWrap.innerHTML = "";
         playerWrap.style.display = "none";
