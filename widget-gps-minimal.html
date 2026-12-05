@@ -136,22 +136,25 @@
       trackCtx.lineCap = "round";
       trackCtx.lineJoin = "round";
 
+      // Scale stroke weights proportionally to widget size so thickness looks identical at any Streamlabs resolution
+      const strokeScale = Math.min(w, h) / 400;
+
       // 1. Dark outer halo
       traceTrack();
       trackCtx.strokeStyle = "rgba(5, 8, 17, 0.92)";
-      trackCtx.lineWidth = 10;
+      trackCtx.lineWidth = Math.max(4, 8 * strokeScale);
       trackCtx.stroke();
 
       // 2. Asphalt ribbon
       traceTrack();
       trackCtx.strokeStyle = "#1e293b";
-      trackCtx.lineWidth = 6;
+      trackCtx.lineWidth = Math.max(2.5, 4.8 * strokeScale);
       trackCtx.stroke();
 
       // 3. One Ring Gold centerline
       traceTrack();
       trackCtx.strokeStyle = "#d4af37";
-      trackCtx.lineWidth = 2.4;
+      trackCtx.lineWidth = Math.max(1.2, 2.0 * strokeScale);
       trackCtx.stroke();
 
       // 4. Start/Finish Gate
@@ -161,7 +164,7 @@
       trackCtx.moveTo(sf1x, sf1y);
       trackCtx.lineTo(sf2x, sf2y);
       trackCtx.strokeStyle = "#22c55e";
-      trackCtx.lineWidth = 4;
+      trackCtx.lineWidth = Math.max(2, 3.5 * strokeScale);
       trackCtx.stroke();
     }
 
@@ -269,14 +272,14 @@
           else ctx.lineTo(bx, by);
         });
         ctx.strokeStyle = "rgba(249, 115, 22, 0.9)";
-        ctx.lineWidth = 3.5;
+        ctx.lineWidth = Math.max(1.5, 3.0 * (Math.min(viewW, viewH) / 400));
         ctx.lineCap = "round";
         ctx.lineJoin = "round";
         ctx.stroke();
       }
 
-      // Scale car icon proportionally to the widget bounding box (~19% of shortest side, min 82px)
-      const iw = Math.max(82, Math.round(Math.min(viewW, viewH) * 0.19));
+      // Scale car icon proportionally to the widget bounding box (~19% of shortest side, min 36px)
+      const iw = Math.max(36, Math.round(Math.min(viewW, viewH) * 0.19));
       const ih = (useCarIcon && carImgReady)
         ? Math.round((carImg.naturalHeight / Math.max(1, carImg.naturalWidth)) * iw)
         : 24;
