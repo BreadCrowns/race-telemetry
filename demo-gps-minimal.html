@@ -3,156 +3,68 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
-  <title>Race Telemetry - Minimal GPS Track Widget (No Satellite)</title>
-
+  <title>Race Telemetry - Sonoma Track Illustration Widget</title>
   <style>
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    /* Streamlabs Transparent Background */
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
+      margin: 0;
+      padding: 0;
       overflow: hidden;
       background: transparent !important;
       background-color: transparent !important;
-      position: fixed;
-      padding: 0;
-      margin: 0;
     }
-
-    /* Exact Bounding Box Track Stage */
-    .track-stage {
-      position: relative;
-      width: 100vw;
-      height: 100vh;
-      background: transparent !important;
-      overflow: hidden;
-    }
-
-    #track-svg {
+    #track-stage {
       position: absolute;
       top: 0;
-      left: 0;
       right: 0;
       bottom: 0;
+      left: 0;
+      overflow: hidden;
+      background: transparent !important;
+    }
+    #track-canvas {
+      display: block;
       width: 100%;
       height: 100%;
-      display: block;
-    }
-
-    /* Car Marker Overlay (Stays Crisp & Unstretched) */
-    #car-marker-wrap {
-      position: absolute;
-      left: 50%;
-      top: 50%;
-      transform: translate(-50%, -50%);
-      pointer-events: none;
-      z-index: 10;
-    }
-
-    #car-icon-img {
-      width: 48px;
-      height: auto;
-      display: block;
-      filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.9));
-    }
-
-    /* Blue GPS Puck Fallback */
-    .gps-puck-container {
-      position: relative;
-      width: 34px;
-      height: 34px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .gps-puck-core {
-      width: 16px;
-      height: 16px;
-      background: #2563eb;
-      border: 2.5px solid #ffffff;
-      border-radius: 50%;
-      box-shadow: 0 0 14px rgba(56, 189, 248, 1), 0 2px 6px rgba(0, 0, 0, 0.9);
-      z-index: 2;
-    }
-    .gps-puck-radar {
-      position: absolute;
-      width: 34px;
-      height: 34px;
-      border-radius: 50%;
-      background: rgba(56, 189, 248, 0.45);
-      border: 1.5px solid rgba(125, 211, 252, 0.7);
-      animation: puckPulse 1.8s infinite ease-out;
-      z-index: 1;
-    }
-    @keyframes puckPulse {
-      0% { transform: scale(0.4); opacity: 0.9; }
-      70% { transform: scale(1.4); opacity: 0; }
-      100% { transform: scale(1.4); opacity: 0; }
     }
   </style>
 </head>
 <body>
-
-  <div class="track-stage" id="track-stage">
-    <svg id="track-svg" viewBox="-8 -8 1016 1016" preserveAspectRatio="none">
-      <!-- Dark Halo Casing -->
-      <polyline id="track-casing" fill="none" stroke="#050811" stroke-width="14" stroke-opacity="0.92" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-      <!-- One Ring Gold Track Line -->
-      <polyline id="track-line" fill="none" stroke="#d4af37" stroke-width="5" stroke-opacity="1" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-      <!-- Orange Live Breadcrumbs -->
-      <polyline id="breadcrumb-line" fill="none" stroke="#f97316" stroke-width="5" stroke-opacity="0.95" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
-    </svg>
-
-    <div id="car-marker-wrap">
-      <img id="car-icon-img" src="./assets/car-901-icon.png" alt="#901" onerror="applyCarIconMode(false)" />
-      <div id="blue-puck" class="gps-puck-container" style="display:none;">
-        <div class="gps-puck-radar"></div>
-        <div class="gps-puck-core"></div>
-      </div>
-    </div>
+  <div id="track-stage">
+    <canvas id="track-canvas"></canvas>
   </div>
 
-  <!-- Firebase SDKs -->
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
-  <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-
   <script>
-    // --- FIREBASE CONFIGURATION ---
-    const firebaseConfig = {
-      apiKey: "AIzaSyCC4JUzjr5lk9zaT78wwZ1RcjUguP5Q70s",
-      authDomain: "fiero-telemetry.firebaseapp.com",
-      databaseURL: "https://fiero-telemetry-default-rtdb.firebaseio.com",
-      projectId: "fiero-telemetry",
-      storageBucket: "fiero-telemetry.firebasestorage.app",
-      messagingSenderId: "183922450878",
-      appId: "1:183922450878:web:5faabfd6d163f1c6c119ef"
-    };
-
-    try {
-      if (typeof firebase !== "undefined") {
-        firebase.initializeApp(firebaseConfig);
-      }
-    } catch (e) {}
-    const db = (typeof firebase !== "undefined" && firebase.apps && firebase.apps.length)
-      ? firebase.database().ref("raceTelemetry")
-      : null;
-
-    let isDemoMode = true;
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get("demo") === "1" || urlParams.get("demo") === "true") {
-      isDemoMode = true;
+    let isDemoMode = true;
+    if (urlParams.get("demo") === "1" || urlParams.get("demo") === "true") isDemoMode = true;
+    if (urlParams.get("demo") === "0" || urlParams.get("demo") === "false") isDemoMode = false;
+
+    function safeGetStorage(key, fallback) {
+      try { const v = localStorage.getItem(key); return v !== null ? v : fallback; } catch (e) { return fallback; }
+    }
+    function safeSetStorage(key, val) {
+      try { localStorage.setItem(key, val); } catch (e) {}
     }
 
     // Full 253-node surveyed Sonoma 24 Hours of Lemons road course geometry (matches Pitwall)
     const SONOMA_TRACK_OUTLINE = [[38.166199,-122.461386],[38.165823,-122.460845],[38.165749,-122.460699],[38.165708,-122.460588],[38.165674,-122.460433],[38.165648,-122.460244],[38.165632,-122.460162],[38.165614,-122.460096],[38.165583,-122.460026],[38.165524,-122.459923],[38.165452,-122.459824],[38.165337,-122.459669],[38.165203,-122.459533],[38.165087,-122.4594],[38.165006,-122.45927],[38.164959,-122.459152],[38.164919,-122.459035],[38.164899,-122.458942],[38.16488,-122.458839],[38.16487,-122.458703],[38.164874,-122.458568],[38.164881,-122.458424],[38.164889,-122.458285],[38.164887,-122.458177],[38.164873,-122.45807],[38.164848,-122.457965],[38.164812,-122.45786],[38.16477,-122.457769],[38.164691,-122.457623],[38.164583,-122.457458],[38.163117,-122.455213],[38.163027,-122.45508],[38.163003,-122.455047],[38.162969,-122.455021],[38.16293,-122.455017],[38.162885,-122.455032],[38.16283,-122.455078],[38.162779,-122.455127],[38.162729,-122.455172],[38.162692,-122.455189],[38.162648,-122.455189],[38.162608,-122.455173],[38.162569,-122.455141],[38.162531,-122.455094],[38.162491,-122.45495],[38.162458,-122.454824],[38.162429,-122.454698],[38.162401,-122.454568],[38.16238,-122.454428],[38.162365,-122.454301],[38.162348,-122.45415],[38.162335,-122.453988],[38.162324,-122.453886],[38.162308,-122.4538],[38.162289,-122.453722],[38.162252,-122.453615],[38.162213,-122.453533],[38.162152,-122.453421],[38.162103,-122.453342],[38.162052,-122.453281],[38.161979,-122.4532],[38.161908,-122.453125],[38.161822,-122.453059],[38.161722,-122.452993],[38.161629,-122.452936],[38.161497,-122.452873],[38.161362,-122.45282],[38.161158,-122.452739],[38.160678,-122.452547],[38.160193,-122.452363],[38.15943,-122.452065],[38.15896,-122.451893],[38.15887,-122.451872],[38.158818,-122.451868],[38.15877,-122.451872],[38.158714,-122.451891],[38.158664,-122.451922],[38.158633,-122.451954],[38.158606,-122.451999],[38.158587,-122.452048],[38.158579,-122.452099],[38.158571,-122.452168],[38.158576,-122.452224],[38.158594,-122.452281],[38.158622,-122.452355],[38.158663,-122.452415],[38.158705,-122.452463],[38.158737,-122.452485],[38.158792,-122.452515],[38.159701,-122.452878],[38.16036,-122.453156],[38.160424,-122.453179],[38.16049,-122.453219],[38.160562,-122.453269],[38.160631,-122.453336],[38.160689,-122.453405],[38.160762,-122.453501],[38.161504,-122.4547],[38.161889,-122.4553],[38.161983,-122.455455],[38.162042,-122.455603],[38.162066,-122.455692],[38.162086,-122.455771],[38.162098,-122.455868],[38.162105,-122.455955],[38.162107,-122.456132],[38.162107,-122.456239],[38.16211,-122.457116],[38.162102,-122.457277],[38.162089,-122.457372],[38.162069,-122.45745],[38.162041,-122.457531],[38.161996,-122.457635],[38.161944,-122.457742],[38.161875,-122.457853],[38.16181,-122.457962],[38.161751,-122.45804],[38.161684,-122.45812],[38.161636,-122.45817],[38.161568,-122.458228],[38.161548,-122.458242],[38.161495,-122.458278],[38.161416,-122.458322],[38.161337,-122.458366],[38.161261,-122.458408],[38.161198,-122.458461],[38.161146,-122.458505],[38.161099,-122.458556],[38.161068,-122.458604],[38.161041,-122.458674],[38.161015,-122.458768],[38.161004,-122.458852],[38.160995,-122.458931],[38.160995,-122.458993],[38.161002,-122.459075],[38.161026,-122.459154],[38.161062,-122.45925],[38.161106,-122.459326],[38.16117,-122.459439],[38.161281,-122.459609],[38.161343,-122.459692],[38.161396,-122.459764],[38.161531,-122.459935],[38.161659,-122.460098],[38.161862,-122.46033],[38.161982,-122.460476],[38.162057,-122.460553],[38.162128,-122.460616],[38.162193,-122.46066],[38.16227,-122.460718],[38.162333,-122.460774],[38.162426,-122.460862],[38.162472,-122.460913],[38.162522,-122.460982],[38.162569,-122.461067],[38.162605,-122.461168],[38.162621,-122.461267],[38.162624,-122.461344],[38.162625,-122.461445],[38.162604,-122.461732],[38.162595,-122.461923],[38.162593,-122.462019],[38.162598,-122.462098],[38.162613,-122.462157],[38.162624,-122.462184],[38.162643,-122.462224],[38.162662,-122.462258],[38.162687,-122.462302],[38.162712,-122.462339],[38.162734,-122.462371],[38.162759,-122.462397],[38.162797,-122.462441],[38.16284,-122.462485],[38.163839,-122.463317],[38.163938,-122.463394],[38.164031,-122.46342],[38.164072,-122.463422],[38.164118,-122.463422],[38.164154,-122.463404],[38.164182,-122.463382],[38.16424,-122.463319],[38.164278,-122.46325],[38.164302,-122.463185],[38.164314,-122.463128],[38.164446,-122.462505],[38.164524,-122.462083],[38.164538,-122.461984],[38.164545,-122.461888],[38.164547,-122.4618],[38.164545,-122.461712],[38.164534,-122.461631],[38.164527,-122.461569],[38.164511,-122.461486],[38.164492,-122.461392],[38.164473,-122.461318],[38.164446,-122.461246],[38.164406,-122.461146],[38.164355,-122.461036],[38.164298,-122.460931],[38.16423,-122.46082],[38.164138,-122.460708],[38.164066,-122.460635],[38.163969,-122.460554],[38.163877,-122.460479],[38.162901,-122.459669],[38.16282,-122.459592],[38.162785,-122.459543],[38.162746,-122.459489],[38.162692,-122.459395],[38.162647,-122.45929],[38.162612,-122.459155],[38.162597,-122.459062],[38.162589,-122.45894],[38.162593,-122.45883],[38.162608,-122.458717],[38.162633,-122.458624],[38.162669,-122.458524],[38.162712,-122.458423],[38.162772,-122.458328],[38.162831,-122.458246],[38.16289,-122.458182],[38.162953,-122.458133],[38.163025,-122.458088],[38.163097,-122.458056],[38.163168,-122.458035],[38.163244,-122.458016],[38.163312,-122.458005],[38.163365,-122.457999],[38.163444,-122.458005],[38.163505,-122.458022],[38.163588,-122.458047],[38.163653,-122.458073],[38.163736,-122.458126],[38.163839,-122.458209],[38.163956,-122.458318],[38.164027,-122.458422],[38.164858,-122.459772],[38.165007,-122.460102],[38.165121,-122.460373],[38.166042,-122.462705],[38.166053,-122.462726],[38.166064,-122.462731],[38.166074,-122.46273],[38.166478,-122.462373],[38.166656,-122.462218],[38.166702,-122.462171],[38.166689,-122.462139],[38.166683,-122.462125],[38.166677,-122.462116],[38.166661,-122.46209],[38.166515,-122.461865],[38.166282,-122.461506],[38.166199,-122.461386]];
 
-    // Compute exact bounding box of Sonoma Raceway
+    // Start/Finish & Key Corner Callouts
+    const START_FINISH = [
+      [38.161528, -122.454722],
+      [38.161306, -122.454944]
+    ];
+    const CORNER_LABELS = [
+      { label: "S/F", lat: 38.1604, lon: -122.4531, dx: 14, dy: 10 },
+      { label: "T2", lat: 38.1662, lon: -122.4626, dx: -14, dy: -8 },
+      { label: "CAROUSEL", lat: 38.1640, lon: -122.4634, dx: 0, dy: 14 },
+      { label: "T7", lat: 38.1586, lon: -122.4520, dx: 12, dy: 10 }
+    ];
+
+    // Cosine-corrected bounding box for true aspect-preserving projection
     let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
     for (const [lat, lon] of SONOMA_TRACK_OUTLINE) {
       if (lat < minLat) minLat = lat;
@@ -160,70 +72,169 @@
       if (lon < minLon) minLon = lon;
       if (lon > maxLon) maxLon = lon;
     }
+    const midLatRad = ((minLat + maxLat) / 2) * (Math.PI / 180);
+    const cosLat = Math.cos(midLatRad);
+    const trackGeoW = Math.max(0.0001, (maxLon - minLon) * cosLat);
+    const trackGeoH = Math.max(0.0001, maxLat - minLat);
 
-    function projectToSvg(lat, lon) {
-      const x = ((lon - minLon) / (maxLon - minLon)) * 1000;
-      const y = ((maxLat - lat) / (maxLat - minLat)) * 1000;
-      return [x, y];
+    // Inlined #901 Car Icon (zero external 404s or prepro path issues)
+    const carImg = new Image();
+    let carImgReady = false;
+    carImg.onload = () => { carImgReady = true; };
+    carImg.src = "data:image/png;base64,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";
+
+    let useCarIcon = safeGetStorage("pitwall_use_car_icon", "true") !== "false";
+
+    // Canvas & Offscreen Track Cache
+    const stage = document.getElementById("track-stage");
+    const canvas = document.getElementById("track-canvas");
+    const ctx = canvas.getContext("2d");
+    const trackCache = document.createElement("canvas");
+    const trackCtx = trackCache.getContext("2d");
+
+    let viewW = 300, viewH = 300, dpr = 1;
+    let drawScale = 1, offsetX = 0, offsetY = 0;
+
+    function project(lat, lon) {
+      const gx = (lon - minLon) * cosLat;
+      const gy = (maxLat - lat);
+      return [offsetX + gx * drawScale, offsetY + gy * drawScale];
     }
 
-    const svgPoints = SONOMA_TRACK_OUTLINE.map(([lat, lon]) => {
-      const [x, y] = projectToSvg(lat, lon);
-      return `${x.toFixed(2)},${y.toFixed(2)}`;
-    }).join(" ");
+    function rebuildTrackCache() {
+      const w = stage.clientWidth || window.innerWidth || 300;
+      const h = stage.clientHeight || window.innerHeight || 300;
+      if (w <= 0 || h <= 0) return;
 
-    document.getElementById("track-casing").setAttribute("points", svgPoints);
-    document.getElementById("track-line").setAttribute("points", svgPoints);
+      viewW = w;
+      viewH = h;
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-    // Toggleable #901 Car Icon vs Blue GPS Dot (Synced with Pitwall via Firebase)
-    let useCarIcon = localStorage.getItem("pitwall_use_car_icon") !== "false";
-    const carIconImg = document.getElementById("car-icon-img");
-    const bluePuck = document.getElementById("blue-puck");
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      trackCache.width = canvas.width;
+      trackCache.height = canvas.height;
 
-    function applyCarIconMode(useCar) {
-      useCarIcon = !!useCar;
-      localStorage.setItem("pitwall_use_car_icon", useCarIcon ? "true" : "false");
-      if (carIconImg && bluePuck) {
-        carIconImg.style.display = useCarIcon ? "block" : "none";
-        bluePuck.style.display = useCarIcon ? "none" : "flex";
+      // Safe padding keeps #901 car icon and outer casing completely inside Streamlabs bounds
+      const pad = Math.max(24, Math.min(w, h) * 0.085);
+      const availW = Math.max(40, w - pad * 2);
+      const availH = Math.max(40, h - pad * 2);
+
+      drawScale = Math.min(availW / trackGeoW, availH / trackGeoH);
+      const renderedW = trackGeoW * drawScale;
+      const renderedH = trackGeoH * drawScale;
+      offsetX = (w - renderedW) / 2;
+      offsetY = (h - renderedH) / 2;
+
+      trackCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      trackCtx.clearRect(0, 0, w, h);
+
+      const traceTrack = () => {
+        trackCtx.beginPath();
+        SONOMA_TRACK_OUTLINE.forEach(([lat, lon], idx) => {
+          const [x, y] = project(lat, lon);
+          if (idx === 0) trackCtx.moveTo(x, y);
+          else trackCtx.lineTo(x, y);
+        });
+        trackCtx.closePath();
+      };
+
+      trackCtx.lineCap = "round";
+      trackCtx.lineJoin = "round";
+
+      // 1. Dark outer halo
+      traceTrack();
+      trackCtx.strokeStyle = "rgba(5, 8, 17, 0.92)";
+      trackCtx.lineWidth = 10;
+      trackCtx.stroke();
+
+      // 2. Asphalt ribbon
+      traceTrack();
+      trackCtx.strokeStyle = "#1e293b";
+      trackCtx.lineWidth = 6;
+      trackCtx.stroke();
+
+      // 3. One Ring Gold centerline
+      traceTrack();
+      trackCtx.strokeStyle = "#d4af37";
+      trackCtx.lineWidth = 2.4;
+      trackCtx.stroke();
+
+      // 4. Start/Finish Gate
+      const [sf1x, sf1y] = project(START_FINISH[0][0], START_FINISH[0][1]);
+      const [sf2x, sf2y] = project(START_FINISH[1][0], START_FINISH[1][1]);
+      trackCtx.beginPath();
+      trackCtx.moveTo(sf1x, sf1y);
+      trackCtx.lineTo(sf2x, sf2y);
+      trackCtx.strokeStyle = "#22c55e";
+      trackCtx.lineWidth = 4;
+      trackCtx.stroke();
+
+      // 5. Subtle corner callouts (only when widget is large enough to read cleanly)
+      if (Math.min(w, h) >= 160) {
+        trackCtx.font = "800 9px -apple-system, BlinkMacSystemFont, sans-serif";
+        trackCtx.textAlign = "center";
+        trackCtx.textBaseline = "middle";
+        for (const c of CORNER_LABELS) {
+          const [cx, cy] = project(c.lat, c.lon);
+          const lx = Math.max(22, Math.min(w - 22, cx + c.dx));
+          const ly = Math.max(12, Math.min(h - 12, cy + c.dy));
+          trackCtx.lineWidth = 3;
+          trackCtx.strokeStyle = "rgba(5, 8, 17, 0.9)";
+          trackCtx.strokeText(c.label, lx, ly);
+          trackCtx.fillStyle = "#e2e8f0";
+          trackCtx.fillText(c.label, lx, ly);
+        }
       }
     }
-    applyCarIconMode(useCarIcon);
 
-    // Car position state
-    const carMarkerWrap = document.getElementById("car-marker-wrap");
-    const breadcrumbLine = document.getElementById("breadcrumb-line");
+    if (typeof ResizeObserver !== "undefined") {
+      new ResizeObserver(rebuildTrackCache).observe(stage);
+    }
+    window.addEventListener("resize", rebuildTrackCache);
+    window.addEventListener("orientationchange", rebuildTrackCache);
+    rebuildTrackCache();
+    setTimeout(rebuildTrackCache, 100);
+    setTimeout(rebuildTrackCache, 400);
+    setTimeout(rebuildTrackCache, 1200);
+
+    // --- CAR POSITION & BREADCRUMBS ---
     let targetLat = SONOMA_TRACK_OUTLINE[0][0];
     let targetLon = SONOMA_TRACK_OUTLINE[0][1];
     let currentLat = targetLat;
     let currentLon = targetLon;
+    let lastRecordedLat = 0;
+    let lastRecordedLon = 0;
     const breadcrumbs = [];
 
-    function placeCarMarker(lat, lon) {
-      const [x, y] = projectToSvg(lat, lon);
-      // Map [-8, 1008] viewBox to [0%, 100%]
-      const pctX = ((x + 8) / 1016) * 100;
-      const pctY = ((y + 8) / 1016) * 100;
-      carMarkerWrap.style.left = `${Math.max(1, Math.min(99, pctX)).toFixed(3)}%`;
-      carMarkerWrap.style.top = `${Math.max(1, Math.min(99, pctY)).toFixed(3)}%`;
+    function distMeters(lat1, lon1, lat2, lon2) {
+      const dLat = (lat2 - lat1) * 111139;
+      const dLon = (lon2 - lon1) * 111139 * cosLat;
+      return Math.sqrt(dLat * dLat + dLon * dLon);
     }
-    placeCarMarker(currentLat, currentLon);
 
     function updateGpsPosition(lat, lon) {
       if (!lat || !lon || isNaN(lat) || isNaN(lon)) return;
+      // Jump guard: reset trail & snap if GPS jumped > 180m (e.g. after cell dead zone)
+      if (lastRecordedLat && distMeters(lastRecordedLat, lastRecordedLon, lat, lon) > 180) {
+        breadcrumbs.length = 0;
+        currentLat = lat;
+        currentLon = lon;
+      }
       targetLat = lat;
       targetLon = lon;
 
-      const [x, y] = projectToSvg(lat, lon);
-      if (x >= -50 && x <= 1050 && y >= -50 && y <= 1050) {
-        breadcrumbs.push(`${x.toFixed(1)},${y.toFixed(1)}`);
-        if (breadcrumbs.length > 60) breadcrumbs.shift();
-        breadcrumbLine.setAttribute("points", breadcrumbs.join(" "));
+      // Only append breadcrumb when car actually moved > 3m
+      if (!lastRecordedLat || distMeters(lastRecordedLat, lastRecordedLon, lat, lon) > 3) {
+        lastRecordedLat = lat;
+        lastRecordedLon = lon;
+        breadcrumbs.push([lat, lon]);
+        if (breadcrumbs.length > 75) breadcrumbs.shift();
       }
     }
 
     function runDemoSimulation(now) {
-      const loopDuration = 112000;
+      const loopDuration = 95000;
       const t = (now % loopDuration) / loopDuration;
       const totalPoints = SONOMA_TRACK_OUTLINE.length - 1;
       const indexFloat = t * totalPoints;
@@ -239,36 +250,97 @@
       );
     }
 
-    function render() {
-      const now = Date.now();
+    function render(now) {
       if (isDemoMode) {
-        runDemoSimulation(now);
+        runDemoSimulation(Date.now());
       }
-      currentLat += (targetLat - currentLat) * 0.14;
-      currentLon += (targetLon - currentLon) * 0.14;
-      placeCarMarker(currentLat, currentLon);
+
+      currentLat += (targetLat - currentLat) * 0.16;
+      currentLon += (targetLon - currentLon) * 0.16;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Blit cached track illustration
+      if (trackCache.width > 0 && trackCache.height > 0) {
+        ctx.drawImage(trackCache, 0, 0);
+      }
+
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Draw orange breadcrumb trail
+      if (breadcrumbs.length > 1) {
+        ctx.beginPath();
+        breadcrumbs.forEach(([lat, lon], idx) => {
+          const [bx, by] = project(lat, lon);
+          if (idx === 0) ctx.moveTo(bx, by);
+          else ctx.lineTo(bx, by);
+        });
+        ctx.strokeStyle = "rgba(249, 115, 22, 0.9)";
+        ctx.lineWidth = 3.5;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.stroke();
+      }
+
+      // Draw #901 Car Icon or Pulsing Blue GPS Puck
+      const [cx, cy] = project(currentLat, currentLon);
+      const px = Math.max(20, Math.min(viewW - 20, cx));
+      const py = Math.max(14, Math.min(viewH - 14, cy));
+
+      // Subtle radar pulse ring beneath car/dot
+      const pulse = (Date.now() % 1800) / 1800;
+      ctx.beginPath();
+      ctx.arc(px, py, 8 + pulse * 14, 0, Math.PI * 2);
+      ctx.fillStyle = useCarIcon && carImgReady
+        ? `rgba(212, 175, 55, ${(0.35 * (1 - pulse)).toFixed(3)})`
+        : `rgba(56, 189, 248, ${(0.45 * (1 - pulse)).toFixed(3)})`;
+      ctx.fill();
+
+      if (useCarIcon && carImgReady) {
+        const iw = 44;
+        const ih = Math.round((carImg.naturalHeight / Math.max(1, carImg.naturalWidth)) * iw);
+        ctx.save();
+        ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
+        ctx.shadowBlur = 5;
+        ctx.shadowOffsetY = 2;
+        ctx.drawImage(carImg, px - iw / 2, py - ih / 2, iw, ih);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.arc(px, py, 7.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#2563eb";
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = "#ffffff";
+        ctx.stroke();
+      }
+
       requestAnimationFrame(render);
     }
     requestAnimationFrame(render);
 
-    // --- FIREBASE RTDB INGESTION ---
+    // --- SDK-FREE FIREBASE TRANSPORT (SSE + ABORTABLE REST FALLBACK) ---
     const FIREBASE_REST_URL = "https://fiero-telemetry-default-rtdb.firebaseio.com/raceTelemetry.json";
-    let lastFreshDataWallTime = 0;
+    let lastPacketTime = 0;
+    let sseSource = null;
+    let isFetching = false;
 
     function ingestTelemetryRoot(root) {
-      if (!root || typeof root !== 'object' || isDemoMode) return;
-      const now = Date.now();
-
+      if (!root || typeof root !== "object") return;
       if (root.useCarIcon !== undefined) {
-        const incomingCarIcon = root.useCarIcon === true || root.useCarIcon === "true";
-        if (incomingCarIcon !== useCarIcon) {
-          applyCarIconMode(incomingCarIcon);
+        const nextUseCar = root.useCarIcon === true || root.useCarIcon === "true";
+        if (nextUseCar !== useCarIcon) {
+          useCarIcon = nextUseCar;
+          safeSetStorage("pitwall_use_car_icon", useCarIcon ? "true" : "false");
         }
       }
+      if (isDemoMode) return;
 
       let telem = root;
       if (root.latitude === undefined && root.lat === undefined) {
-        const keys = Object.keys(root).filter(k => typeof root[k] === 'object' && root[k] !== null && k !== 'autox');
+        const skip = new Set(["autox", "laps", "events", "fuel", "gates", "stints", "pitstops"]);
+        const keys = Object.keys(root).filter(k => typeof root[k] === "object" && root[k] !== null && !skip.has(k));
         if (keys.length > 0) telem = root[keys[keys.length - 1]];
       }
 
@@ -276,37 +348,79 @@
       const lon = Number(telem.longitude || telem.lon);
       if (lat && lon && lat !== 0 && lon !== 0) {
         updateGpsPosition(lat, lon);
-        lastFreshDataWallTime = now;
+        lastPacketTime = Date.now();
       }
     }
 
-    if (db) {
-      db.on("value", (snap) => ingestTelemetryRoot(snap.val()));
-    }
-
-    let isFetchingFallback = false;
     async function fetchTelemetryFallback() {
-      if (isFetchingFallback || isDemoMode) return;
-      isFetchingFallback = true;
+      if (isFetching || isDemoMode) return;
+      isFetching = true;
+      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => controller.abort(), 2500) : null;
       try {
-        const res = await fetch(FIREBASE_REST_URL, { cache: "no-store" });
+        const res = await fetch(FIREBASE_REST_URL, {
+          cache: "no-store",
+          signal: controller ? controller.signal : undefined
+        });
         if (res.ok) {
           const data = await res.json();
           ingestTelemetryRoot(data);
         }
       } catch (e) {
       } finally {
-        isFetchingFallback = false;
+        if (timer) clearTimeout(timer);
+        isFetching = false;
       }
     }
 
-    setInterval(() => {
-      const now = Date.now();
-      if (!isDemoMode && (!lastFreshDataWallTime || (now - lastFreshDataWallTime) > 2000)) {
+    function connectSSE() {
+      if (typeof EventSource === "undefined") return;
+      if (sseSource) { try { sseSource.close(); } catch (e) {} }
+      try {
+        sseSource = new EventSource(FIREBASE_REST_URL);
+        sseSource.addEventListener("put", (e) => {
+          try {
+            const payload = JSON.parse(e.data);
+            if (payload && payload.path === "/" && payload.data) {
+              ingestTelemetryRoot(payload.data);
+            } else if (payload && payload.data !== undefined) {
+              fetchTelemetryFallback();
+            }
+          } catch (err) {}
+        });
+        sseSource.addEventListener("patch", (e) => {
+          try {
+            const payload = JSON.parse(e.data);
+            if (payload && payload.data) ingestTelemetryRoot(payload.data);
+          } catch (err) {}
+        });
+      } catch (e) {}
+    }
+
+    if (!isDemoMode) {
+      connectSSE();
+      fetchTelemetryFallback();
+      setInterval(() => {
+        if (Date.now() - lastPacketTime > 3000) fetchTelemetryFallback();
+      }, 1500);
+      setInterval(() => {
+        if (Date.now() - lastPacketTime > 15000) connectSSE();
+      }, 15000);
+    }
+
+    function handleWakeup() {
+      if (!isDemoMode) {
+        connectSSE();
         fetchTelemetryFallback();
       }
-    }, 1000);
-    fetchTelemetryFallback();
+      rebuildTrackCache();
+    }
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") handleWakeup();
+    });
+    window.addEventListener("focus", handleWakeup);
+    window.addEventListener("pageshow", handleWakeup);
+    window.addEventListener("online", handleWakeup);
   </script>
 </body>
 </html>
