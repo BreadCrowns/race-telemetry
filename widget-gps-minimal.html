@@ -36,7 +36,10 @@
 
     #track-svg {
       position: absolute;
-      inset: 0;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
       width: 100%;
       height: 100%;
       display: block;
@@ -97,7 +100,7 @@
 <body>
 
   <div class="track-stage" id="track-stage">
-    <svg id="track-svg" viewBox="-26 -26 1052 1052" preserveAspectRatio="none">
+    <svg id="track-svg" viewBox="-8 -8 1016 1016" preserveAspectRatio="none">
       <!-- Dark Halo Casing -->
       <polyline id="track-casing" fill="none" stroke="#050811" stroke-width="14" stroke-opacity="0.92" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke" />
       <!-- One Ring Gold Track Line -->
@@ -198,11 +201,11 @@
 
     function placeCarMarker(lat, lon) {
       const [x, y] = projectToSvg(lat, lon);
-      // Map [-26, 1026] viewBox to [0%, 100%]
-      const pctX = ((x + 26) / 1052) * 100;
-      const pctY = ((y + 26) / 1052) * 100;
-      carMarkerWrap.style.left = `${Math.max(2, Math.min(98, pctX)).toFixed(3)}%`;
-      carMarkerWrap.style.top = `${Math.max(2, Math.min(98, pctY)).toFixed(3)}%`;
+      // Map [-8, 1008] viewBox to [0%, 100%]
+      const pctX = ((x + 8) / 1016) * 100;
+      const pctY = ((y + 8) / 1016) * 100;
+      carMarkerWrap.style.left = `${Math.max(1, Math.min(99, pctX)).toFixed(3)}%`;
+      carMarkerWrap.style.top = `${Math.max(1, Math.min(99, pctY)).toFixed(3)}%`;
     }
     placeCarMarker(currentLat, currentLon);
 
