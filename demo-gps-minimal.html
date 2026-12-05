@@ -110,7 +110,7 @@
       trackCache.height = canvas.height;
 
       // Safe padding keeps #901 car icon and outer casing completely inside Streamlabs bounds
-      const pad = Math.max(36, Math.min(w, h) * 0.10);
+      const pad = Math.max(36, Math.round(Math.min(w, h) * 0.13));
       const availW = Math.max(40, w - pad * 2);
       const availH = Math.max(40, h - pad * 2);
 
@@ -260,23 +260,29 @@
         ctx.stroke();
       }
 
+      // Scale car icon proportionally to the widget bounding box (~25% of shortest side, min 110px)
+      const iw = Math.max(110, Math.round(Math.min(viewW, viewH) * 0.25));
+      const ih = (useCarIcon && carImgReady)
+        ? Math.round((carImg.naturalHeight / Math.max(1, carImg.naturalWidth)) * iw)
+        : 24;
+
       // Draw #901 Car Icon or Pulsing Blue GPS Puck
       const [cx, cy] = project(currentLat, currentLon);
-      const px = Math.max(56, Math.min(viewW - 56, cx));
-      const py = Math.max(26, Math.min(viewH - 26, cy));
+      const halfW = useCarIcon && carImgReady ? iw / 2 + 4 : 16;
+      const halfH = useCarIcon && carImgReady ? ih / 2 + 4 : 16;
+      const px = Math.max(halfW, Math.min(viewW - halfW, cx));
+      const py = Math.max(halfH, Math.min(viewH - halfH, cy));
 
       // Subtle radar pulse ring beneath car/dot
       const pulse = (Date.now() % 1800) / 1800;
       ctx.beginPath();
-      ctx.arc(px, py, 14 + pulse * 22, 0, Math.PI * 2);
+      ctx.arc(px, py, Math.max(14, iw * 0.18) + pulse * Math.max(20, iw * 0.22), 0, Math.PI * 2);
       ctx.fillStyle = useCarIcon && carImgReady
         ? `rgba(212, 175, 55, ${(0.35 * (1 - pulse)).toFixed(3)})`
         : `rgba(56, 189, 248, ${(0.45 * (1 - pulse)).toFixed(3)})`;
       ctx.fill();
 
       if (useCarIcon && carImgReady) {
-        const iw = 110;
-        const ih = Math.round((carImg.naturalHeight / Math.max(1, carImg.naturalWidth)) * iw);
         ctx.save();
         ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
         ctx.shadowBlur = 5;
