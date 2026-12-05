@@ -110,7 +110,7 @@
       trackCache.height = canvas.height;
 
       // Safe padding keeps #901 car icon and outer casing completely inside Streamlabs bounds
-      const pad = Math.max(24, Math.min(w, h) * 0.085);
+      const pad = Math.max(36, Math.min(w, h) * 0.10);
       const availW = Math.max(40, w - pad * 2);
       const availH = Math.max(40, h - pad * 2);
 
@@ -262,20 +262,20 @@
 
       // Draw #901 Car Icon or Pulsing Blue GPS Puck
       const [cx, cy] = project(currentLat, currentLon);
-      const px = Math.max(28, Math.min(viewW - 28, cx));
-      const py = Math.max(18, Math.min(viewH - 18, cy));
+      const px = Math.max(56, Math.min(viewW - 56, cx));
+      const py = Math.max(26, Math.min(viewH - 26, cy));
 
       // Subtle radar pulse ring beneath car/dot
       const pulse = (Date.now() % 1800) / 1800;
       ctx.beginPath();
-      ctx.arc(px, py, 10 + pulse * 16, 0, Math.PI * 2);
+      ctx.arc(px, py, 14 + pulse * 22, 0, Math.PI * 2);
       ctx.fillStyle = useCarIcon && carImgReady
         ? `rgba(212, 175, 55, ${(0.35 * (1 - pulse)).toFixed(3)})`
         : `rgba(56, 189, 248, ${(0.45 * (1 - pulse)).toFixed(3)})`;
       ctx.fill();
 
       if (useCarIcon && carImgReady) {
-        const iw = 55;
+        const iw = 110;
         const ih = Math.round((carImg.naturalHeight / Math.max(1, carImg.naturalWidth)) * iw);
         ctx.save();
         ctx.shadowColor = "rgba(0, 0, 0, 0.9)";
