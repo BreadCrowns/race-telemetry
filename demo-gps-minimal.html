@@ -142,7 +142,7 @@
       touchZoom: false,
       boxZoom: false,
       keyboard: false,
-      zoomSnap: 1
+      zoomSnap: 0.25
     }).setView([initialLat, initialLon], initialZoom);
 
     // Full 253-node surveyed Sonoma 24 Hours of Lemons road course geometry (matches Pitwall)
@@ -159,13 +159,16 @@
     }).addTo(liveMap);
 
     // Inner vibrant raceway line (One Ring Gold)
-    L.polyline(SONOMA_TRACK_OUTLINE, {
+    const trackPolyline = L.polyline(SONOMA_TRACK_OUTLINE, {
       color: "#d4af37",
       weight: 3.5,
       opacity: 1,
       lineCap: "round",
       lineJoin: "round"
     }).addTo(liveMap);
+
+    const trackBounds = trackPolyline.getBounds();
+    liveMap.fitBounds(trackBounds, { padding: [20, 20], animate: false });
 
     // Toggleable #901 Car Icon vs Blue GPS Dot (Synced with Pitwall via Firebase)
     let useCarIcon = localStorage.getItem("pitwall_use_car_icon") !== "false";
@@ -174,7 +177,7 @@
       if (useCar) {
         return L.divIcon({
           className: 'custom-car-marker',
-          html: '<img src="./assets/car-901-icon.png" alt="#901" style="width:44px; height:19px; display:block; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.85));" />',
+          html: '<img src="./assets/car-901-icon.png" alt="#901" onerror="applyCarIconMode(false)" style="width:44px; height:19px; display:block; filter:drop-shadow(0 2px 4px rgba(0,0,0,0.85));" />',
           iconSize: [44, 19],
           iconAnchor: [22, 10]
         });
@@ -205,7 +208,12 @@
     }).addTo(liveMap);
 
     function refreshMapSize() {
-      if (liveMap) liveMap.invalidateSize({ pan: false });
+      if (liveMap) {
+        liveMap.invalidateSize({ pan: false });
+        if (trackBounds) {
+          liveMap.fitBounds(trackBounds, { padding: [20, 20], animate: false });
+        }
+      }
     }
     setTimeout(refreshMapSize, 100);
     setTimeout(refreshMapSize, 400);
@@ -227,14 +235,10 @@
         runDemoSimulation(now);
       }
 
-      // 60 FPS Follow-Cam & Puck Smoothing
-      currentMapLat += (targetLat - currentMapLat) * 0.08;
-      currentMapLon += (targetLon - currentMapLon) * 0.08;
-
-      if (Math.abs(currentMapLat - targetLat) > 0.000001 || Math.abs(currentMapLon - targetLon) > 0.000001) {
-        liveMap.panTo([currentMapLat, currentMapLon], { animate: false });
-        carGpsMarker.setLatLng([currentMapLat, currentMapLon]);
-      }
+      // 60 FPS Car Puck Smoothing (Full track stays fitted in Streamlabs bounding box)
+      currentMapLat += (targetLat - currentMapLat) * 0.12;
+      currentMapLon += (targetLon - currentMapLon) * 0.12;
+      carGpsMarker.setLatLng([currentMapLat, currentMapLon]);
 
       requestAnimationFrame(render);
     }
