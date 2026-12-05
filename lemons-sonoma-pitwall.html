@@ -1853,10 +1853,12 @@
       const distPitIn = getDistanceMeters(lat, lon, 38.16019, -122.45236);
       const distPitMid = getDistanceMeters(lat, lon, 38.16105, -122.45470);
       const distPitOut = getDistanceMeters(lat, lon, 38.16199, -122.45763);
+      const distT11Paddock = getDistanceMeters(lat, lon, 38.15845, -122.45295);
+      const distGarage = getDistanceMeters(lat, lon, 38.15915, -122.45455);
       const s1Gate = SONOMA_GATES.find(g => g.id === "sector_1");
       const distS1 = s1Gate ? getDistanceMeters(lat, lon, s1Gate.lat, s1Gate.lon) : 9999;
 
-      const inPitCorridor = distPitIn <= 55 || distPitMid <= 65 || distPitOut <= 55;
+      const inPitCorridor = distPitIn <= 55 || distPitMid <= 65 || distPitOut <= 55 || distT11Paddock <= 45 || distGarage <= 55;
       const nearPaddock = distPitMid <= 400;
 
       if (carState === "track") {
@@ -2126,8 +2128,22 @@
       return getDistanceMeters(lat, lon, projLat, projLon);
     }
 
+    let prevTimingLat = 0;
+    let prevTimingLon = 0;
+
+    function getGateDistWithInterpolation(gateLat, gateLon, lat, lon) {
+      if (prevTimingLat !== 0 && prevTimingLon !== 0) {
+        return getDistanceToSegmentMeters(gateLat, gateLon, [prevTimingLat, prevTimingLon], [lat, lon]);
+      }
+      return getDistanceMeters(lat, lon, gateLat, gateLon);
+    }
+
     function evaluateAutomatedGpsTiming(lat, lon, speedMph, pointTime) {
-      if (carState !== "track") return;
+      if (carState !== "track") {
+        prevTimingLat = lat;
+        prevTimingLon = lon;
+        return;
+      }
       const now = pointTime || Date.now();
 
       // Accumulate lap speeds
@@ -2141,38 +2157,45 @@
       const s2Gate = SONOMA_GATES.find(g => g.id === "sector_2");
       const s3Gate = SONOMA_GATES.find(g => g.id === "sector_3");
 
-      // Check 4-sector gates when a lap is running
+      // Check 4-sector gates using segment interpolation (prevents 1 Hz GPS skipping gates at 65+ MPH)
       if (timingRunning && lastSectorGateTime > 0 && (now - lastSectorGateTime) > 5000) {
-        if (currentSectorIndex === 1 && s1Gate && getDistanceMeters(lat, lon, s1Gate.lat, s1Gate.lon) <= SONOMA_CONFIG.triggerRadiusMeters) {
+        if (currentSectorIndex === 1 && s1Gate && getGateDistWithInterpolation(s1Gate.lat, s1Gate.lon, lat, lon) <= 45) {
           currentLapSectors[0] = now - lastSectorGateTime;
           lastSectorGateTime = now;
           currentSectorIndex = 2;
-        } else if (currentSectorIndex <= 2 && s2Gate && getDistanceMeters(lat, lon, s2Gate.lat, s2Gate.lon) <= SONOMA_CONFIG.triggerRadiusMeters) {
+        } else if (currentSectorIndex <= 2 && s2Gate && getGateDistWithInterpolation(s2Gate.lat, s2Gate.lon, lat, lon) <= 45) {
           currentLapSectors[1] = now - lastSectorGateTime;
           lastSectorGateTime = now;
           currentSectorIndex = 3;
-        } else if (currentSectorIndex <= 3 && s3Gate && getDistanceMeters(lat, lon, s3Gate.lat, s3Gate.lon) <= SONOMA_CONFIG.triggerRadiusMeters) {
+        } else if (currentSectorIndex <= 3 && s3Gate && getGateDistWithInterpolation(s3Gate.lat, s3Gate.lon, lat, lon) <= 45) {
           currentLapSectors[2] = now - lastSectorGateTime;
           lastSectorGateTime = now;
           currentSectorIndex = 4;
         }
       }
 
-      // Check crossing Start/Finish Line (extended into Pit Lane) or Pit Exit / Sector 1 when starting out-lap
-      const distToLine = SONOMA_CONFIG.startFinishLine
-        ? getDistanceToSegmentMeters(lat, lon, SONOMA_CONFIG.startFinishLine[0], SONOMA_CONFIG.startFinishLine[1])
-        : getDistanceMeters(lat, lon, SONOMA_CONFIG.startGate.lat, SONOMA_CONFIG.startGate.lon);
+      // Check crossing Start/Finish Line (extended into Pit Lane) with midpoint interpolation
+      const calcSfDist = (la, lo) => SONOMA_CONFIG.startFinishLine
+        ? getDistanceToSegmentMeters(la, lo, SONOMA_CONFIG.startFinishLine[0], SONOMA_CONFIG.startFinishLine[1])
+        : getDistanceMeters(la, lo, SONOMA_CONFIG.startGate.lat, SONOMA_CONFIG.startGate.lon);
+
+      let distToLine = calcSfDist(lat, lon);
+      if (prevTimingLat !== 0 && prevTimingLon !== 0) {
+        const midLat = (prevTimingLat + lat) / 2;
+        const midLon = (prevTimingLon + lon) / 2;
+        distToLine = Math.min(distToLine, calcSfDist(midLat, midLon));
+      }
       const distToPitExit = getDistanceMeters(lat, lon, 38.16199, -122.45763);
 
       if (!timingRunning) {
         if (distToLine <= 30) {
           startTimingLoop(now);
           addLogEntry(`⚡ Start/Finish crossed: Lap timing started.`);
-        } else if (distToPitExit <= 35 || (s1Gate && getDistanceMeters(lat, lon, s1Gate.lat, s1Gate.lon) <= 30)) {
+        } else if (distToPitExit <= 35 || (s1Gate && getGateDistWithInterpolation(s1Gate.lat, s1Gate.lon, lat, lon) <= 35)) {
           startTimingLoop(now);
           addLogEntry(`⚡ Pit Exit / Track Entry detected: Out-lap timing started.`);
         }
-      } else if (distToLine <= SONOMA_CONFIG.triggerRadiusMeters && (now - currentLapStartTime > SONOMA_CONFIG.minLapTimeMs)) {
+      } else if (distToLine <= 30 && (now - currentLapStartTime > SONOMA_CONFIG.minLapTimeMs)) {
         // Completed a full lap (and Sector 4)!
         if (currentLapSectors[0] !== null || currentLapSectors[1] !== null || currentLapSectors[2] !== null) {
           currentLapSectors[3] = Math.max(0, now - lastSectorGateTime);
@@ -2181,6 +2204,9 @@
         finishAutomatedLap(lapMs, now);
         startTimingLoop(now);
       }
+
+      prevTimingLat = lat;
+      prevTimingLon = lon;
     }
 
     function startTimingLoop(now) {
