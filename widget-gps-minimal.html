@@ -180,6 +180,8 @@
     let targetLon = SONOMA_TRACK_OUTLINE[0][1];
     let currentLat = targetLat;
     let currentLon = targetLon;
+    let headingAnchorLat = targetLat;
+    let headingAnchorLon = targetLon;
     let facingRight = false; // car-901-icon.png faces left by default
     let lastRecordedLat = 0;
     let lastRecordedLon = 0;
@@ -233,16 +235,19 @@
         runDemoSimulation(Date.now());
       }
 
-      const prevLat = currentLat;
-      const prevLon = currentLon;
       currentLat += (targetLat - currentLat) * 0.16;
       currentLon += (targetLon - currentLon) * 0.16;
 
-      const [prevX] = project(prevLat, prevLon);
-      const [nextX] = project(currentLat, currentLon);
-      const screenDx = nextX - prevX;
-      if (Math.abs(screenDx) > 0.08) {
-        facingRight = screenDx > 0;
+      // Update horizontal facing whenever car moves > 4 meters from heading anchor (framerate-independent)
+      if (distMeters(headingAnchorLat, headingAnchorLon, currentLat, currentLon) > 4) {
+        const [anchorX] = project(headingAnchorLat, headingAnchorLon);
+        const [nextX] = project(currentLat, currentLon);
+        const dx = nextX - anchorX;
+        if (Math.abs(dx) > 0.5) {
+          facingRight = dx > 0;
+        }
+        headingAnchorLat = currentLat;
+        headingAnchorLon = currentLon;
       }
 
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -270,8 +275,8 @@
         ctx.stroke();
       }
 
-      // Scale car icon proportionally to the widget bounding box (~25% of shortest side, min 110px)
-      const iw = Math.max(110, Math.round(Math.min(viewW, viewH) * 0.25));
+      // Scale car icon proportionally to the widget bounding box (~19% of shortest side, min 82px)
+      const iw = Math.max(82, Math.round(Math.min(viewW, viewH) * 0.19));
       const ih = (useCarIcon && carImgReady)
         ? Math.round((carImg.naturalHeight / Math.max(1, carImg.naturalWidth)) * iw)
         : 24;
