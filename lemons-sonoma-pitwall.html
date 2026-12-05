@@ -1272,7 +1272,10 @@
       console.warn("Firebase SDK blocked or unavailable; using Firebase REST API.");
     }
 
+    const isDemoMode = new URLSearchParams(window.location.search).get("demo") === "1";
+
     function dbWrite(method, subPath, payload) {
+      if (isDemoMode) return Promise.resolve();
       if (db) {
         const target = subPath ? db.child(subPath) : db;
         if (method === "PATCH") return target.update(payload);
@@ -2379,7 +2382,7 @@
     let latestFirebaseRoot = null;
 
     function ingestTelemetryRoot(root) {
-      if (!root) return;
+      if (!root || isDemoMode) return;
       latestFirebaseRoot = root;
 
       if (root.eventName && root.eventName !== currentEventName) {
@@ -3034,6 +3037,65 @@
       valLastLap.textContent = lapDatabase[0].timeFormatted;
       bestLapTimeMs = Math.min(...lapDatabase.map(l => l.timeMs));
       valBestLap.textContent = formatTimeMs(bestLapTimeMs);
+    }
+
+    // --- DEMO MODE (?demo=1): SAFE LOCAL REPLAY USING DEC 4 SONOMA DATA ---
+    if (isDemoMode) {
+      carState = "track";
+      inPits = false;
+      stintStartTime = Date.now() - (42 * 60 * 1000);
+      stintPausedAt = 0;
+      activeDriver = "RYAN";
+      applyCarStateUI("track");
+      updateDriverUI();
+      renderStintClock();
+
+      lapDatabase = [
+        { lapNum: 50, driver: "Liam", timeMs: 197946, timeFormatted: "03:17.94", avgSpeed: 47, topSpeed: 73, sectors: ["44.68", "49.45", "52.41", "51.39"], isBest: false },
+        { lapNum: 49, driver: "Ryan", timeMs: 186814, timeFormatted: "03:06.81", avgSpeed: 48, topSpeed: 66, sectors: ["46.34", "49.01", "49.69", "41.75"], isBest: true },
+        { lapNum: 48, driver: "Ryan", timeMs: 188829, timeFormatted: "03:08.82", avgSpeed: 48, topSpeed: 68, sectors: ["44.25", "--", "01:40.86", "43.70"], isBest: false }
+      ];
+      renderLapTable();
+      valLapCount.textContent = "50";
+      valLastLap.textContent = "03:17.94";
+      valBestLap.textContent = "03:06.81";
+      currentLapStartTime = Date.now() - 48000;
+      timingRunning = true;
+      totalMiles = 127.2;
+      valMiles.textContent = totalMiles.toFixed(1);
+      liveStatusText.textContent = "DEMO MODE • SONOMA DEC 4 REPLAY";
+
+      setInterval(() => {
+        const now = Date.now();
+        const loopMs = 186814; // 03:06.81 lap replay
+        const t = (now % loopMs) / loopMs;
+        const pts = SONOMA_TRACK_OUTLINE;
+        const idxFloat = t * (pts.length - 1);
+        const i1 = Math.floor(idxFloat);
+        const i2 = (i1 + 1) % pts.length;
+        const frac = idxFloat - i1;
+        const lat = pts[i1][0] + (pts[i2][0] - pts[i1][0]) * frac;
+        const lon = pts[i1][1] + (pts[i2][1] - pts[i1][1]) * frac;
+        const mph = Math.round(52 + 21 * Math.sin(t * Math.PI * 10));
+
+        lastGpsPacketWallTime = now;
+        lastGpsFixTimestamp = now;
+        latestGpsLat = lat;
+        latestGpsLon = lon;
+        latestGpsAcc = 3;
+        latestSpeedMph = mph;
+        isGpsOffline = false;
+        valSpeed.innerHTML = `${mph} <span class="hero-unit">MPH</span>`;
+
+        if (!carMarker) {
+          carMarker = L.marker([lat, lon], { icon: carIcon }).addTo(map);
+        } else {
+          carMarker.setLatLng([lat, lon]);
+        }
+        pathLine.addLatLng([lat, lon]);
+        const lls = pathLine.getLatLngs();
+        if (lls.length > 60) { lls.shift(); pathLine.setLatLngs(lls); }
+      }, 250);
     }
   </script>
 </body>

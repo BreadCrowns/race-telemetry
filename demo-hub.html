@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Fieroship of the Ring • Demo & Page Verification Hub</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&family=Inter:wght@400;600;700;800&family=JetBrains+Mono:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #07090e;
+      --card: #0c101a;
+      --gold: #d4af37;
+      --gold-bright: #f5cf53;
+      --border: rgba(212, 175, 55, 0.3);
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+    body {
+      background: var(--bg);
+      color: #f8fafc;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container { max-width: 1440px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    .title {
+      font-family: 'Cinzel', serif;
+      font-size: 20px;
+      font-weight: 900;
+      color: var(--gold-bright);
+      letter-spacing: 1px;
+    }
+    .subtitle { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn {
+      background: rgba(212, 175, 55, 0.14);
+      border: 1px solid var(--border);
+      color: var(--gold-bright);
+      font-family: 'Cinzel', serif;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { background: rgba(212, 175, 55, 0.28); transform: translateY(-1px); }
+    .btn.active { background: var(--gold); color: #07090e; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      padding-bottom: 8px;
+    }
+    .card-title {
+      font-family: 'Cinzel', serif;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--gold-bright);
+      letter-spacing: 0.8px;
+    }
+    .badge {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: #cbd5e1;
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.16); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.4); }
+    .badge.err { background: rgba(239, 68, 68, 0.16); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .check-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; }
+    .check-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 9px 12px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      font-size: 12px;
+    }
+    .check-item a { color: #e2e8f0; text-decoration: none; font-weight: 600; }
+    .check-item a:hover { color: var(--gold-bright); text-decoration: underline; }
+    .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+    .stat {
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 8px;
+      padding: 10px 12px;
+    }
+    .stat-k { font-size: 10px; text-transform: uppercase; color: #94a3b8; font-weight: 700; letter-spacing: 0.6px; }
+    .stat-v { font-family: 'JetBrains Mono', monospace; font-size: 16px; font-weight: 800; color: #fff; margin-top: 2px; }
+    .preview-frame-wrap {
+      background: repeating-conic-gradient(#111827 0% 25%, #0b0f19 0% 50%) 50% / 18px 18px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 10px;
+      overflow: hidden;
+    }
+    iframe { width: 100%; border: none; display: block; background: transparent; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div>
+        <div class="title">✦ The Fieroship of the Ring • Page & Demo Verification Hub</div>
+        <div class="subtitle">Verify all Streamlabs overlays, Pitwall, Spectator, and live Firebase data in one place</div>
+      </div>
+      <div class="btn-row">
+        <button class="btn active" id="btn-mode-demo" onclick="setPreviewMode(true)">🏎️ Demo Replay (?demo=1)</button>
+        <button class="btn" id="btn-mode-live" onclick="setPreviewMode(false)">📡 Live Firebase Mode</button>
+        <button class="btn" onclick="runHealthChecks()">🔄 Re-Check All Pages</button>
+      </div>
+    </div>
+
+    <!-- Today's Saved Data & Health Checks -->
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">📊 Live Firebase & Today's Saved Sonoma Data</span>
+          <span class="badge" id="fb-status-badge">Checking...</span>
+        </div>
+        <div class="stat-row">
+          <div class="stat"><div class="stat-k">Saved Laps</div><div class="stat-v" id="st-laps">50</div></div>
+          <div class="stat"><div class="stat-k">Best Lap (Dec 4)</div><div class="stat-v" id="st-best" style="color:var(--gold-bright);">03:06.81</div></div>
+          <div class="stat"><div class="stat-k">Last Lap</div><div class="stat-v" id="st-last">03:17.94</div></div>
+          <div class="stat"><div class="stat-k">Active Driver</div><div class="stat-v" id="st-driver">Matt</div></div>
+          <div class="stat"><div class="stat-k">Car State</div><div class="stat-v" id="st-state">--</div></div>
+          <div class="stat"><div class="stat-k">Last GPS Age</div><div class="stat-v" id="st-gps-age">--</div></div>
+        </div>
+        <div style="font-size:11px; color:#94a3b8;" id="fb-detail-line">
+          Dec 4 Sonoma highlights: Ryan Lap 49 (03:06.81, 66 MPH top) • Ryan Lap 48 (03:08.82, 68 MPH top) • Liam Lap 3 (03:17.94, 73 MPH top)
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">✅ Page Availability & Launch Links</span>
+          <span class="badge" id="pages-summary-badge">Checking...</span>
+        </div>
+        <div class="check-list" id="page-checks"></div>
+      </div>
+    </div>
+
+    <!-- Live Widget Previews -->
+    <div class="card">
+      <div class="card-head">
+        <span class="card-title">🎛️ Telemetry Command Bar Widget (widget-telemetry.html)</span>
+        <a class="badge" id="link-telemetry" href="./widget-telemetry.html?demo=1" target="_blank">Open ↗</a>
+      </div>
+      <div class="preview-frame-wrap">
+        <iframe id="frame-telemetry" src="./widget-telemetry.html?demo=1" style="height:175px;"></iframe>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">🛰️ GPS Satellite Widget (widget-gps.html)</span>
+          <a class="badge" id="link-gps" href="./widget-gps.html?demo=1" target="_blank">Open ↗</a>
+        </div>
+        <div class="preview-frame-wrap">
+          <iframe id="frame-gps" src="./widget-gps.html?demo=1" style="height:280px;"></iframe>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">🗺️ Minimal GPS Track Widget (widget-gps-minimal.html)</span>
+          <a class="badge" id="link-gps-min" href="./widget-gps-minimal.html?demo=1" target="_blank">Open ↗</a>
+        </div>
+        <div class="preview-frame-wrap">
+          <iframe id="frame-gps-min" src="./widget-gps-minimal.html?demo=1" style="height:280px;"></iframe>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">🎯 G-Force Meter Widget (widget-gforce.html)</span>
+          <a class="badge" id="link-gforce" href="./widget-gforce.html?demo=1" target="_blank">Open ↗</a>
+        </div>
+        <div class="preview-frame-wrap">
+          <iframe id="frame-gforce" src="./widget-gforce.html?demo=1" style="height:240px;"></iframe>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <span class="card-title">🎬 Full Camera HUD (camera-hud.html)</span>
+          <a class="badge" id="link-hud" href="./camera-hud.html?demo=1" target="_blank">Open ↗</a>
+        </div>
+        <div class="preview-frame-wrap">
+          <iframe id="frame-hud" src="./camera-hud.html?demo=1" style="height:240px;"></iframe>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const FIREBASE_URL = "https://fiero-telemetry-default-rtdb.firebaseio.com/raceTelemetry.json";
+    const PAGES = [
+      { name: "Pitwall Command", file: "lemons-sonoma-pitwall.html" },
+      { name: "Spectator Portal", file: "lemons-sonoma-spectator.html" },
+      { name: "Telemetry Widget", file: "widget-telemetry.html" },
+      { name: "GPS Satellite Widget", file: "widget-gps.html" },
+      { name: "GPS Minimal Widget", file: "widget-gps-minimal.html" },
+      { name: "G-Force Widget", file: "widget-gforce.html" },
+      { name: "Full Camera HUD", file: "camera-hud.html" }
+    ];
+
+    let isDemo = true;
+
+    function setPreviewMode(demo) {
+      isDemo = !!demo;
+      document.getElementById("btn-mode-demo").classList.toggle("active", isDemo);
+      document.getElementById("btn-mode-live").classList.toggle("active", !isDemo);
+      const q = isDemo ? "?demo=1" : "";
+
+      const pairs = [
+        ["frame-telemetry", "link-telemetry", "widget-telemetry.html"],
+        ["frame-gps", "link-gps", "widget-gps.html"],
+        ["frame-gps-min", "link-gps-min", "widget-gps-minimal.html"],
+        ["frame-gforce", "link-gforce", "widget-gforce.html"],
+        ["frame-hud", "link-hud", "camera-hud.html"]
+      ];
+      pairs.forEach(([fId, lId, file]) => {
+        const url = `./${file}${q}`;
+        document.getElementById(fId).src = url;
+        document.getElementById(lId).href = url;
+      });
+      renderPageList();
+      runHealthChecks();
+    }
+
+    function renderPageList() {
+      const q = isDemo ? "?demo=1" : "";
+      const list = document.getElementById("page-checks");
+      list.innerHTML = PAGES.map((p, idx) => `
+        <div class="check-item">
+          <a href="./${p.file}${q}" target="_blank">${p.name} ↗</a>
+          <span class="badge" id="chk-${idx}">Pending</span>
+        </div>
+      `).join("");
+    }
+
+    async function runHealthChecks() {
+      // 1. Check all HTML pages
+      let okCount = 0;
+      await Promise.all(PAGES.map(async (p, idx) => {
+        const el = document.getElementById(`chk-${idx}`);
+        try {
+          const res = await fetch(`./${p.file}`, { cache: "no-store" });
+          if (res.ok) {
+            okCount++;
+            if (el) { el.textContent = "OK"; el.className = "badge ok"; }
+          } else {
+            if (el) { el.textContent = `HTTP ${res.status}`; el.className = "badge err"; }
+          }
+        } catch (e) {
+          if (el) { el.textContent = "ERR"; el.className = "badge err"; }
+        }
+      }));
+      const sumBadge = document.getElementById("pages-summary-badge");
+      sumBadge.textContent = `${okCount}/${PAGES.length} Online`;
+      sumBadge.className = okCount === PAGES.length ? "badge ok" : "badge err";
+
+      // 2. Check Live Firebase RTDB
+      const fbBadge = document.getElementById("fb-status-badge");
+      try {
+        const res = await fetch(FIREBASE_URL, { cache: "no-store" });
+        const d = await res.json();
+        fbBadge.textContent = "Connected";
+        fbBadge.className = "badge ok";
+
+        document.getElementById("st-laps").textContent = d.laps ? Object.keys(d.laps).length : 0;
+        document.getElementById("st-best").textContent = d.bestLapFormatted || "--:--.--";
+        document.getElementById("st-last").textContent = d.lastLapFormatted || "--:--.--";
+        document.getElementById("st-driver").textContent = d.driver || "--";
+        document.getElementById("st-state").textContent = (d.carState || (d.inPits ? "pit" : "track")).toUpperCase();
+
+        const ts = Number(d.lastGpsTimestamp || 0);
+        if (ts > 0) {
+          const mins = Math.round((Date.now() - ts) / 60000);
+          document.getElementById("st-gps-age").textContent = mins < 1 ? "LIVE (<1m)" : `${mins}m ago`;
+        }
+      } catch (e) {
+        fbBadge.textContent = "Error";
+        fbBadge.className = "badge err";
+      }
+    }
+
+    renderPageList();
+    runHealthChecks();
+  </script>
+</body>
+</html>
