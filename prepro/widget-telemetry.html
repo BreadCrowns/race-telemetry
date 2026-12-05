@@ -1041,7 +1041,7 @@
     });
 
     function ingestTelemetryRoot(root) {
-      if (!root || typeof root !== 'object') return;
+      if (!root || typeof root !== 'object' || isDemoMode) return;
       const now = Date.now();
 
       // 1. Driver Name & Custom Status from Firebase

@@ -331,7 +331,7 @@
     let lastFreshDataWallTime = 0;
 
     function ingestTelemetryRoot(root) {
-      if (!root || typeof root !== 'object') return;
+      if (!root || typeof root !== 'object' || isDemoMode) return;
       const now = Date.now();
 
       let telem = root;
