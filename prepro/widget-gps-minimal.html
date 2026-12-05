@@ -131,7 +131,7 @@
     if (urlParams.get("demo") === "1" || urlParams.get("demo") === "true") {
       isDemoMode = true;
     }
-    const initialZoom = parseFloat(urlParams.get("zoom")) || 16.25;
+    const initialZoom = parseInt(urlParams.get("zoom"), 10) || 16;
 
     const liveMap = L.map('live-gps-map', {
       zoomControl: false,
@@ -142,7 +142,7 @@
       touchZoom: false,
       boxZoom: false,
       keyboard: false,
-      zoomSnap: 0.25
+      zoomSnap: 1
     }).setView([initialLat, initialLon], initialZoom);
 
     // Full 253-node surveyed Sonoma 24 Hours of Lemons road course geometry (matches Pitwall)

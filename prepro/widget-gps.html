@@ -133,7 +133,7 @@
     if (urlParams.get("demo") === "1" || urlParams.get("demo") === "true") {
       isDemoMode = true;
     }
-    const initialZoom = parseFloat(urlParams.get("zoom")) || 16.25;
+    const initialZoom = parseInt(urlParams.get("zoom"), 10) || 16;
 
     const liveMap = L.map('live-gps-map', {
       zoomControl: false,
@@ -144,7 +144,7 @@
       touchZoom: false,
       boxZoom: false,
       keyboard: false,
-      zoomSnap: 0.25
+      zoomSnap: 1
     }).setView([initialLat, initialLon], initialZoom);
 
     // Esri World Imagery Satellite Tiles (maxNativeZoom: 18 prevents blank/black tiles at high zoom)
