@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sonoma 24h Lemons — GPS Lap &amp; Sector Analyzer</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #111827;
+      --panel-2: #1a2234;
+      --border: #263147;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --green: #22c55e;
+      --purple: #c084fc;
+      --yellow: #eab308;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg); color: var(--text); height: 100vh; display: flex; flex-direction: column; overflow: hidden;
+    }
+    header {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 10px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
+    }
+    .title-block h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: 0.3px; }
+    .title-block .sub { font-size: 12px; color: var(--muted); }
+    .kpis { display: flex; flex-wrap: wrap; gap: 10px; }
+    .kpi {
+      background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+      padding: 6px 12px; min-width: 145px; cursor: pointer; transition: border-color 0.15s;
+    }
+    .kpi:hover { border-color: var(--accent); }
+    .kpi .lbl { font-size: 10px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); }
+    .kpi .val { font-size: 16px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi .sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+    .kpi.purple .val { color: var(--purple); }
+    .kpi.green .val { color: var(--green); }
+    .kpi.amber .val { color: var(--yellow); }
+
+    .controls {
+      background: var(--panel); border-bottom: 1px solid var(--border);
+      padding: 8px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 12px;
+    }
+    .ctrl-group { display: flex; align-items: center; gap: 6px; }
+    .ctrl-group label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; }
+    select, input[type="number"] {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 4px 8px; font-size: 12px; outline: none;
+    }
+    select:focus, input:focus { border-color: var(--accent); }
+    button {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      border-radius: 6px; padding: 5px 10px; font-size: 12px; cursor: pointer; font-weight: 600;
+    }
+    button:hover { border-color: var(--accent); color: #fff; }
+    button.active { background: #0284c7; border-color: #38bdf8; color: #fff; }
+
+    .driver-bar {
+      background: #0e1422; border-bottom: 1px solid var(--border);
+      padding: 6px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    }
+    .drv-pill {
+      display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 6px;
+      background: var(--panel); border: 1px solid var(--border); font-size: 11px; cursor: pointer;
+    }
+    .drv-pill.active { border-color: var(--accent); background: #162338; }
+    .drv-dot { width: 9px; height: 9px; border-radius: 50%; }
+
+    .main {
+      flex: 1; display: grid; grid-template-columns: 1.15fr 1fr; min-height: 0;
+    }
+    .left-pane { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; position: relative; }
+    #map { flex: 1; background: #05080f; min-height: 280px; }
+    .map-legend {
+      position: absolute; top: 10px; right: 10px; z-index: 500;
+      background: rgba(17, 24, 39, 0.9); border: 1px solid var(--border); border-radius: 8px;
+      padding: 8px 10px; font-size: 11px; backdrop-filter: blur(4px);
+    }
+    .grad-bar {
+      width: 140px; height: 8px; border-radius: 4px; margin: 4px 0;
+      background: linear-gradient(90deg, #06b6d4 0%, #22c55e 40%, #eab308 70%, #ef4444 100%);
+    }
+    .grad-labels { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); }
+
+    .playback-bar {
+      background: var(--panel); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+      padding: 6px 12px; display: flex; align-items: center; gap: 10px; font-size: 12px;
+    }
+    .playback-bar input[type="range"] { flex: 1; accent-color: var(--accent); }
+    .chart-wrap { height: 155px; background: #0d1320; padding: 6px 10px; position: relative; }
+    #speedChart { width: 100%; height: 100%; display: block; }
+
+    .right-pane { display: flex; flex-direction: column; min-height: 0; background: var(--panel); }
+    .table-head-bar {
+      padding: 8px 12px; border-bottom: 1px solid var(--border);
+      display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--muted);
+    }
+    .table-scroll { flex: 1; overflow: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+    thead th {
+      position: sticky; top: 0; background: #161f30; color: var(--muted); font-size: 11px;
+      text-transform: uppercase; letter-spacing: 0.4px; padding: 8px 6px; text-align: left;
+      border-bottom: 1px solid var(--border); cursor: pointer; user-select: none; white-space: nowrap;
+    }
+    thead th:hover { color: #fff; }
+    tbody tr { border-bottom: 1px solid #1b2436; cursor: pointer; transition: background 0.1s; }
+    tbody tr:hover { background: #1a2438; }
+    tbody tr.selected { background: #162e4d; outline: 1px solid #38bdf8; }
+    tbody td { padding: 6px 6px; white-space: nowrap; }
+    .badge {
+      display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 10px; font-weight: 600;
+    }
+    .b-clean { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+    .b-swap { background: rgba(56, 189, 248, 0.15); color: #38bdf8; }
+    .b-red { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .b-slow { background: rgba(234, 179, 8, 0.18); color: #facc15; }
+    .purple-sec { color: var(--purple); font-weight: 700; }
+    .best-lap { color: var(--green); font-weight: 700; }
+
+    @media (max-width: 1050px) {
+      body { height: auto; overflow: auto; }
+      .main { grid-template-columns: 1fr; }
+      #map { height: 420px; }
+      .table-scroll { max-height: 500px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="title-block">
+      <h1>24 Hours of Lemons — Sonoma Raceway GPS Analyzer</h1>
+      <div class="sub">Dec 4–6, 2026 &bull; 121 Recreated Laps &bull; Click any lap to inspect Speed Heatmap, Sectors &amp; Telemetry Replay</div>
+    </div>
+    <div class="kpis">
+      <div class="kpi" id="kpiCount">
+        <div class="lbl">Visible Laps</div>
+        <div class="val">--</div>
+        <div class="sub">-- clean</div>
+      </div>
+      <div class="kpi green" id="kpiActualBest" title="Click to load Actual Fastest Lap on map">
+        <div class="lbl">Actual Fastest Lap</div>
+        <div class="val">--:--.--</div>
+        <div class="sub">--</div>
+      </div>
+      <div class="kpi purple" id="kpiTheoBest" title="Sum of best S1+S2+S3+S4 in current filter">
+        <div class="lbl">Theoretical Fastest</div>
+        <div class="val">--:--.--</div>
+        <div class="sub">--</div>
+      </div>
+      <div class="kpi amber" id="kpiTopSpeed" title="Click to load fastest speed lap">
+        <div class="lbl">Top Speed</div>
+        <div class="val">-- mph</div>
+        <div class="sub">--</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="ctrl-group">
+      <label>Driver</label>
+      <select id="fDriver">
+        <option value="ALL">All Drivers</option>
+        <option value="Matt">Matt</option>
+        <option value="Liam">Liam</option>
+        <option value="Ryan">Ryan</option>
+        <option value="Jeff">Jeff</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label>Day</label>
+      <select id="fDay">
+        <option value="ALL">All Days (Fri–Sun)</option>
+        <option value="Friday">Friday (Dec 4)</option>
+        <option value="Saturday">Saturday (Dec 5)</option>
+        <option value="Sunday">Sunday (Dec 6)</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label>Type</label>
+      <select id="fType">
+        <option value="Clean">Clean Laps Only</option>
+        <option value="ALL">All Laps (incl. Pit/Red Flag)</option>
+        <option value="Pit/Swap">Pit / Driver Swaps</option>
+        <option value="Red Flag">Red Flag</option>
+        <option value="Slow/Traffic">Slow / Traffic</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label>Max Lap (s)</label>
+      <input type="number" id="fMaxLap" placeholder="e.g. 170" style="width:76px" />
+    </div>
+    <div class="ctrl-group">
+      <label>Sector</label>
+      <select id="fSecIdx" style="width:60px">
+        <option value="0">S1</option>
+        <option value="1">S2</option>
+        <option value="2">S3</option>
+        <option value="3">S4</option>
+      </select>
+      <span>&le;</span>
+      <input type="number" id="fMaxSec" placeholder="sec" style="width:62px" />
+    </div>
+    <div class="ctrl-group">
+      <label>Color</label>
+      <select id="colorMode">
+        <option value="speed">Speed Heatmap</option>
+        <option value="delta">Delta vs Actual Best</option>
+        <option value="driver">Driver Color</option>
+      </select>
+    </div>
+    <div class="ctrl-group">
+      <label>Map</label>
+      <select id="mapLayer">
+        <option value="sat">Satellite</option>
+        <option value="dark">Dark Vector</option>
+      </select>
+    </div>
+    <button id="btnRefBest" class="active" title="Overlay Actual Fastest Lap on chart & map">Compare vs Best</button>
+    <button id="btnClearSel" title="Clear multi-lap selection">Reset View</button>
+  </div>
+
+  <div class="driver-bar" id="driverBar"></div>
+
+  <div class="main">
+    <div class="left-pane">
+      <div id="map"></div>
+      <div class="map-legend" id="mapLegend">
+        <div style="font-weight:700" id="legendTitle">Speed Heatmap (mph)</div>
+        <div class="grad-bar" id="legendBar"></div>
+        <div class="grad-labels" id="legendLabels"><span>0</span><span>35</span><span>60</span><span>85+</span></div>
+      </div>
+      <div class="playback-bar">
+        <button id="btnPlay">&#9654; Play</button>
+        <select id="playSpeed" style="width:58px">
+          <option value="1">1x</option>
+          <option value="2" selected>2x</option>
+          <option value="5">5x</option>
+          <option value="10">10x</option>
+        </select>
+        <input type="range" id="scrub" min="0" max="100" value="0" />
+        <span id="scrubReadout" style="min-width:165px;text-align:right;font-variant-numeric:tabular-nums">0.0s &bull; -- mph</span>
+        <a id="btnWatchLap" href="#" target="_blank" rel="noopener" style="display:none;background:#dc2626;color:#fff;text-decoration:none;padding:4px 10px;border-radius:6px;font-weight:600;font-size:11px;white-space:nowrap">&#9654; YouTube</a>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="speedChart"></canvas>
+      </div>
+    </div>
+
+    <div class="right-pane">
+      <div class="table-head-bar">
+        <span id="selStatus">Click a lap to inspect &bull; Shift+Click to overlay multiple laps</span>
+        <span id="theoSplitText" style="color:var(--purple);font-weight:600"></span>
+      </div>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th data-sort="lapNum">#</th>
+              <th data-sort="day">Day / Time</th>
+              <th data-sort="driver">Driver</th>
+              <th data-sort="lapSec">Lap</th>
+              <th data-sort="s0">S1</th>
+              <th data-sort="s1">S2</th>
+              <th data-sort="s2">S3</th>
+              <th data-sort="s3">S4</th>
+              <th data-sort="avgMph">Avg</th>
+              <th data-sort="topMph">Top</th>
+              <th>Video</th>
+              <th data-sort="type">Type / Notes</th>
+            </tr>
+          </thead>
+          <tbody id="lapTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DRIVER_COLORS = {
+      Matt: '#38bdf8',
+      Liam: '#c084fc',
+      Ryan: '#22c55e',
+      Jeff: '#f59e0b'
+    };
+
+    let DATA = null;
+    let filteredLaps = [];
+    let selectedLapNums = new Set();
+    let sortCol = 'lapNum';
+    let sortAsc = true;
+    let compareBest = true;
+
+    let map, satLayer, darkLayer, traceGroup, gateGroup, carMarker;
+    let playTimer = null, playIdx = 0;
+
+    function fmtSec(sec) {
+      if (sec == null) return '--';
+      const m = Math.floor(sec / 60);
+      const s = (sec % 60).toFixed(2).padStart(5, '0');
+      return `${String(m).padStart(2, '0')}:${s}`;
+    }
+
+    function getYouTubeUrl(lap) {
+      const startMs = Date.parse(`${lap.date}T${lap.startTime}-08:00`);
+      if (lap.date === '2026-12-04') {
+        const t = Math.max(0, Math.round((startMs - Date.parse('2026-12-04T20:50:05Z')) / 1000));
+        return `https://www.youtube.com/live/KZ6ySN9Ehlg?t=${t}s`;
+      }
+      if (lap.date === '2026-12-05') {
+        const t = Math.max(0, Math.round((startMs - Date.parse('2026-12-05T17:48:43Z')) / 1000));
+        return `https://www.youtube.com/live/1LXdKXiMSi0?t=${t}s`;
+      }
+      // Sunday Dec 6: split between morning stream T0iirtyjKxc (ends 12:16:11 PST, len 9632s) & afternoon 8HrArJcrluk
+      const dec6Stream1End = Date.parse('2026-12-06T20:16:11Z');
+      if (startMs <= dec6Stream1End) {
+        const t = Math.max(0, 9632 - Math.round((dec6Stream1End - startMs) / 1000));
+        return `https://www.youtube.com/live/T0iirtyjKxc?t=${t}s`;
+      }
+      const t = Math.max(0, Math.round((startMs - Date.parse('2026-12-06T20:33:21Z')) / 1000));
+      return `https://www.youtube.com/live/8HrArJcrluk?t=${t}s`;
+    }
+
+    function speedToColor(mph) {
+      const t = Math.max(0, Math.min(1, mph / 85));
+      if (t < 0.35) {
+        const k = t / 0.35;
+        return `rgb(${Math.round(6 + 28 * k)}, ${Math.round(182 + 15 * k)}, ${Math.round(212 - 118 * k)})`;
+      } else if (t < 0.7) {
+        const k = (t - 0.35) / 0.35;
+        return `rgb(${Math.round(34 + 200 * k)}, ${Math.round(197 - 18 * k)}, ${Math.round(94 - 86 * k)})`;
+      } else {
+        const k = (t - 0.7) / 0.3;
+        return `rgb(${Math.round(234 + 5 * k)}, ${Math.round(179 - 111 * k)}, ${Math.round(8 + 60 * k)})`;
+      }
+    }
+
+    function deltaToColor(diffMph) {
+      if (diffMph >= 4) return '#22c55e';
+      if (diffMph >= 1) return '#86efac';
+      if (diffMph <= -4) return '#ef4444';
+      if (diffMph <= -1) return '#fca5a5';
+      return '#cbd5e1';
+    }
+
+    function initMap() {
+      map = L.map('map', { zoomControl: true }).setView([38.1626, -122.4576], 16);
+      satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+        maxZoom: 19, attribution: 'Esri'
+      }).addTo(map);
+      darkLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        maxZoom: 19, attribution: 'CartoDB'
+      });
+      traceGroup = L.layerGroup().addTo(map);
+      gateGroup = L.layerGroup().addTo(map);
+      carMarker = L.circleMarker([38.1615, -122.4547], {
+        radius: 7, color: '#fff', weight: 2, fillColor: '#38bdf8', fillOpacity: 1
+      }).addTo(map);
+    }
+
+    function drawGates() {
+      gateGroup.clearLayers();
+      const g = DATA.gates;
+      L.polyline(g.sf, { color: '#22c55e', weight: 4 }).bindTooltip('Start / Finish').addTo(gateGroup);
+      [
+        [g.s1, 'S1: Carousel', '#38bdf8'],
+        [g.s2, 'S2: Esses Crest', '#eab308'],
+        [g.s3, 'S3: T10 Sweeper', '#c084fc']
+      ].forEach(([pt, label, col]) => {
+        L.circleMarker([pt.lat, pt.lon], { radius: 5, color: col, fillColor: col, fillOpacity: 0.9 })
+          .bindTooltip(label).addTo(gateGroup);
+      });
+      L.circleMarker([g.breakdown.lat, g.breakdown.lon], { radius: 6, color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.9 })
+        .bindTooltip(g.breakdown.label).addTo(gateGroup);
+      L.circleMarker([g.redFlag.lat, g.redFlag.lon], { radius: 6, color: '#f97316', fillColor: '#f97316', fillOpacity: 0.9 })
+        .bindTooltip(g.redFlag.label).addTo(gateGroup);
+      L.circleMarker([g.paddock.lat, g.paddock.lon], { radius: 5, color: '#94a3b8', fillColor: '#94a3b8', fillOpacity: 0.7 })
+        .bindTooltip(g.paddock.label).addTo(gateGroup);
+    }
+
+    function computeStats(laps) {
+      const clean = laps.filter(l => l.type === 'Clean');
+      let actualBest = null, topSpeedLap = null;
+      const bestSec = [Infinity, Infinity, Infinity, Infinity];
+      const bestSecDriver = ['', '', '', ''];
+      const bestSecLap = [null, null, null, null];
+
+      for (const l of clean) {
+        if (!actualBest || l.lapSec < actualBest.lapSec) actualBest = l;
+        if (!topSpeedLap || l.topMph > topSpeedLap.topMph) topSpeedLap = l;
+        if (l.sectors) {
+          for (let i = 0; i < 4; i++) {
+            if (l.sectors[i] != null && l.sectors[i] < bestSec[i]) {
+              bestSec[i] = l.sectors[i];
+              bestSecDriver[i] = l.driver;
+              bestSecLap[i] = l.lapNum;
+            }
+          }
+        }
+      }
+      const theoValid = bestSec.every(v => v < Infinity);
+      const theoTotal = theoValid ? bestSec.reduce((a, b) => a + b, 0) : null;
+      return { clean, actualBest, topSpeedLap, bestSec, bestSecDriver, bestSecLap, theoTotal };
+    }
+
+    function renderDriverBar() {
+      const bar = document.getElementById('driverBar');
+      const curDrv = document.getElementById('fDriver').value;
+      const drivers = ['Matt', 'Liam', 'Ryan', 'Jeff'];
+      let html = `<span style="font-size:11px;color:var(--muted);margin-right:4px">DRIVERS:</span>`;
+      for (const d of drivers) {
+        const dLaps = DATA.laps.filter(l => l.driver === d);
+        const st = computeStats(dLaps);
+        const active = curDrv === d ? 'active' : '';
+        html += `<div class="drv-pill ${active}" onclick="toggleDriver('${d}')">
+          <span class="drv-dot" style="background:${DRIVER_COLORS[d]}"></span>
+          <strong>${d}</strong>
+          <span style="color:var(--muted)">${st.clean.length} clean</span>
+          <span style="color:var(--green)">Best ${st.actualBest ? st.actualBest.formatted : '--'}</span>
+          <span style="color:var(--purple)">Theo ${st.theoTotal ? fmtSec(st.theoTotal) : '--'}</span>
+          <span style="color:var(--yellow)">${st.topSpeedLap ? st.topSpeedLap.topMph : '--'} mph</span>
+        </div>`;
+      }
+      bar.innerHTML = html;
+    }
+
+    window.toggleDriver = function(d) {
+      const sel = document.getElementById('fDriver');
+      sel.value = sel.value === d ? 'ALL' : d;
+      applyFilters();
+    };
+
+    function applyFilters() {
+      const drv = document.getElementById('fDriver').value;
+      const day = document.getElementById('fDay').value;
+      const typ = document.getElementById('fType').value;
+      const maxLap = parseFloat(document.getElementById('fMaxLap').value);
+      const secIdx = parseInt(document.getElementById('fSecIdx').value, 10);
+      const maxSec = parseFloat(document.getElementById('fMaxSec').value);
+
+      filteredLaps = DATA.laps.filter(l => {
+        if (drv !== 'ALL' && !l.driver.includes(drv)) return false;
+        if (day !== 'ALL' && l.day !== day) return false;
+        if (typ !== 'ALL' && l.type !== typ) return false;
+        if (!isNaN(maxLap) && l.lapSec > maxLap) return false;
+        if (!isNaN(maxSec)) {
+          if (!l.sectors || l.sectors[secIdx] == null || l.sectors[secIdx] > maxSec) return false;
+        }
+        return true;
+      });
+
+      filteredLaps.sort((a, b) => {
+        let va = a[sortCol], vb = b[sortCol];
+        if (sortCol.startsWith('s') && sortCol.length === 2) {
+          const idx = parseInt(sortCol[1], 10);
+          va = a.sectors ? (a.sectors[idx] ?? 9999) : 9999;
+          vb = b.sectors ? (b.sectors[idx] ?? 9999) : 9999;
+        }
+        if (va < vb) return sortAsc ? -1 : 1;
+        if (va > vb) return sortAsc ? 1 : -1;
+        return 0;
+      });
+
+      const stats = computeStats(filteredLaps);
+      if (selectedLapNums.size === 0 && stats.actualBest) {
+        selectedLapNums.add(stats.actualBest.lapNum);
+      }
+
+      updateKPIs(stats);
+      renderDriverBar();
+      renderTable(stats);
+      renderMapAndChart(stats);
+    }
+
+    function updateKPIs(stats) {
+      document.querySelector('#kpiCount .val').textContent = filteredLaps.length;
+      document.querySelector('#kpiCount .sub').textContent = `${stats.clean.length} clean laps`;
+
+      const ab = stats.actualBest;
+      document.querySelector('#kpiActualBest .val').textContent = ab ? ab.formatted : '--:--.--';
+      document.querySelector('#kpiActualBest .sub').textContent = ab ? `#${ab.lapNum} ${ab.driver} (${ab.day.slice(0,3)})` : 'No clean laps';
+      document.getElementById('kpiActualBest').onclick = () => {
+        if (ab) { selectedLapNums = new Set([ab.lapNum]); applyFilters(); }
+      };
+
+      document.querySelector('#kpiTheoBest .val').textContent = stats.theoTotal ? fmtSec(stats.theoTotal) : '--:--.--';
+      if (stats.theoTotal && ab) {
+        const diff = (ab.lapSec - stats.theoTotal).toFixed(2);
+        document.querySelector('#kpiTheoBest .sub').textContent = `${diff}s faster potential`;
+        document.getElementById('theoSplitText').textContent =
+          `Purple Sectors: S1 ${stats.bestSec[0]} (${stats.bestSecDriver[0]}) | S2 ${stats.bestSec[1]} (${stats.bestSecDriver[1]}) | S3 ${stats.bestSec[2]} (${stats.bestSecDriver[2]}) | S4 ${stats.bestSec[3]} (${stats.bestSecDriver[3]})`;
+      } else {
+        document.querySelector('#kpiTheoBest .sub').textContent = '--';
+        document.getElementById('theoSplitText').textContent = '';
+      }
+
+      const ts = stats.topSpeedLap;
+      document.querySelector('#kpiTopSpeed .val').textContent = ts ? `${ts.topMph} mph` : '-- mph';
+      document.querySelector('#kpiTopSpeed .sub').textContent = ts ? `#${ts.lapNum} ${ts.driver}` : '--';
+      document.getElementById('kpiTopSpeed').onclick = () => {
+        if (ts) { selectedLapNums = new Set([ts.lapNum]); applyFilters(); }
+      };
+    }
+
+    function renderTable(stats) {
+      const tbody = document.getElementById('lapTbody');
+      const rows = filteredLaps.map(l => {
+        const sel = selectedLapNums.has(l.lapNum) ? 'selected' : '';
+        const isBest = stats.actualBest && l.lapNum === stats.actualBest.lapNum;
+        const badgeCls = l.type === 'Clean' ? 'b-clean' : l.type === 'Red Flag' ? 'b-red' : l.type === 'Slow/Traffic' ? 'b-slow' : 'b-swap';
+        const secCells = [0, 1, 2, 3].map(i => {
+          const val = l.sectors && l.sectors[i] != null ? l.sectors[i].toFixed(2) : '--';
+          const isPurp = l.type === 'Clean' && l.sectors && l.sectors[i] === stats.bestSec[i];
+          return `<td class="${isPurp ? 'purple-sec' : ''}">${val}</td>`;
+        }).join('');
+        const ytUrl = getYouTubeUrl(l);
+        return `<tr class="${sel}" data-lap="${l.lapNum}">
+          <td><strong>${l.lapNum}</strong></td>
+          <td>${l.day.slice(0,3)} ${l.startTime}</td>
+          <td><span style="color:${DRIVER_COLORS[l.driver] || '#e2e8f0'};font-weight:600">${l.driver}</span></td>
+          <td class="${isBest ? 'best-lap' : ''}">${l.formatted}</td>
+          ${secCells}
+          <td>${l.avgMph}</td>
+          <td>${l.topMph}</td>
+          <td><a href="${ytUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:#f87171;text-decoration:none;font-weight:600" title="Open stream at lap start">&#9654;</a></td>
+          <td><span class="badge ${badgeCls}">${l.type}</span> <span style="color:var(--muted);font-size:11px">${l.notes}</span></td>
+        </tr>`;
+      }).join('');
+      tbody.innerHTML = rows;
+
+      tbody.querySelectorAll('tr').forEach(tr => {
+        tr.addEventListener('click', e => {
+          const lapNum = parseInt(tr.dataset.lap, 10);
+          if (e.shiftKey) {
+            if (selectedLapNums.has(lapNum)) selectedLapNums.delete(lapNum);
+            else selectedLapNums.add(lapNum);
+          } else {
+            selectedLapNums = new Set([lapNum]);
+          }
+          stopPlay();
+          renderTable(stats);
+          renderMapAndChart(stats);
+        });
+      });
+    }
+
+    function nearestSpeed(refTrace, lat, lon) {
+      let bestD = Infinity, bestSpd = 0;
+      for (let i = 0; i < refTrace.length; i++) {
+        const d = (refTrace[i][0] - lat) ** 2 + (refTrace[i][1] - lon) ** 2;
+        if (d < bestD) { bestD = d; bestSpd = refTrace[i][2]; }
+      }
+      return bestSpd;
+    }
+
+    function renderMapAndChart(stats) {
+      traceGroup.clearLayers();
+      const mode = document.getElementById('colorMode').value;
+      const selected = DATA.laps.filter(l => selectedLapNums.has(l.lapNum));
+      const refLap = stats.actualBest;
+
+      // Update legend
+      const lTitle = document.getElementById('legendTitle');
+      const lBar = document.getElementById('legendBar');
+      const lLbl = document.getElementById('legendLabels');
+      if (mode === 'speed') {
+        lTitle.textContent = 'Speed Heatmap (mph)';
+        lBar.style.background = 'linear-gradient(90deg, #06b6d4 0%, #22c55e 40%, #eab308 70%, #ef4444 100%)';
+        lLbl.innerHTML = '<span>0</span><span>35</span><span>60</span><span>85+</span>';
+      } else if (mode === 'delta') {
+        lTitle.textContent = 'Speed Delta vs Actual Best';
+        lBar.style.background = 'linear-gradient(90deg, #ef4444 0%, #cbd5e1 50%, #22c55e 100%)';
+        lLbl.innerHTML = '<span>-5+ mph</span><span>0</span><span>+5+ mph</span>';
+      } else {
+        lTitle.textContent = 'Driver Racing Line';
+        lBar.style.background = 'linear-gradient(90deg, #38bdf8, #c084fc, #22c55e, #f59e0b)';
+        lLbl.innerHTML = '<span>Matt</span><span>Liam</span><span>Ryan</span><span>Jeff</span>';
+      }
+
+      if (compareBest && refLap && !selectedLapNums.has(refLap.lapNum)) {
+        const latlngs = refLap.trace.map(p => [p[0], p[1]]);
+        L.polyline(latlngs, { color: '#94a3b8', weight: 3, opacity: 0.55, dashArray: '6,6' })
+          .bindTooltip(`Reference Best: #${refLap.lapNum} ${refLap.driver} (${refLap.formatted})`).addTo(traceGroup);
+      }
+
+      selected.forEach(lap => {
+        const tr = lap.trace;
+        for (let i = 1; i < tr.length; i++) {
+          const p0 = tr[i - 1], p1 = tr[i];
+          let col = DRIVER_COLORS[lap.driver] || '#38bdf8';
+          if (mode === 'speed') col = speedToColor((p0[2] + p1[2]) / 2);
+          else if (mode === 'delta' && refLap) {
+            const refSpd = nearestSpeed(refLap.trace, p1[0], p1[1]);
+            col = deltaToColor(p1[2] - refSpd);
+          }
+          L.polyline([[p0[0], p0[1]], [p1[0], p1[1]]], { color: col, weight: 4, opacity: 0.92 })
+            .bindTooltip(`Lap #${lap.lapNum} (${lap.driver})<br>${p1[2]} mph @ ${p1[3]}s`)
+            .addTo(traceGroup);
+        }
+      });
+
+      const primary = selected[0];
+      const watchBtn = document.getElementById('btnWatchLap');
+      if (primary && primary.trace.length > 0) {
+        watchBtn.href = getYouTubeUrl(primary);
+        watchBtn.style.display = 'inline-block';
+        document.getElementById('selStatus').textContent =
+          selected.length > 1
+            ? `Comparing ${selected.length} laps: ${selected.map(x => '#' + x.lapNum).join(', ')}`
+            : `Lap #${primary.lapNum} • ${primary.driver} • ${primary.formatted} (${primary.day} ${primary.startTime})`;
+        const scrub = document.getElementById('scrub');
+        scrub.max = primary.trace.length - 1;
+        scrub.value = 0;
+        updateScrubber(0);
+      }
+
+      drawSpeedChart(primary, compareBest ? refLap : null);
+    }
+
+    function updateScrubber(idx) {
+      const primary = DATA.laps.find(l => selectedLapNums.has(l.lapNum));
+      if (!primary || !primary.trace[idx]) return;
+      const pt = primary.trace[idx];
+      carMarker.setLatLng([pt[0], pt[1]]);
+      carMarker.setStyle({ fillColor: DRIVER_COLORS[primary.driver] || '#38bdf8' });
+      document.getElementById('scrubReadout').textContent = `${pt[3].toFixed(1)}s • ${pt[2].toFixed(1)} mph`;
+    }
+
+    function drawSpeedChart(lap, refLap) {
+      const canvas = document.getElementById('speedChart');
+      const rect = canvas.parentElement.getBoundingClientRect();
+      canvas.width = rect.width - 20;
+      canvas.height = rect.height - 12;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!lap || lap.trace.length < 2) return;
+
+      const W = canvas.width, H = canvas.height;
+      const padL = 34, padR = 10, padT = 14, padB = 20;
+      const maxT = Math.max(lap.trace[lap.trace.length - 1][3], refLap ? refLap.trace[refLap.trace.length - 1][3] : 0, 10);
+      const maxSpd = 90;
+
+      // Grid
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+      ctx.fillStyle = '#64748b'; ctx.font = '10px sans-serif';
+      [0, 30, 60, 90].forEach(s => {
+        const y = padT + (H - padT - padB) * (1 - s / maxSpd);
+        ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+        ctx.fillText(`${s}`, 4, y + 3);
+      });
+
+      const plotLine = (tr, color, dashed) => {
+        ctx.save();
+        ctx.strokeStyle = color; ctx.lineWidth = dashed ? 1.5 : 2;
+        if (dashed) ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        tr.forEach((p, i) => {
+          const x = padL + (W - padL - padR) * (p[3] / maxT);
+          const y = padT + (H - padT - padB) * (1 - Math.min(maxSpd, p[2]) / maxSpd);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.restore();
+      };
+
+      if (refLap && refLap.lapNum !== lap.lapNum) plotLine(refLap.trace, '#94a3b8', true);
+      plotLine(lap.trace, DRIVER_COLORS[lap.driver] || '#38bdf8', false);
+
+      ctx.fillStyle = '#cbd5e1'; ctx.font = '11px sans-serif';
+      ctx.fillText(`Speed Trace (mph): Lap #${lap.lapNum} ${lap.driver} (${lap.formatted})` + (refLap && refLap.lapNum !== lap.lapNum ? ` vs Best #${refLap.lapNum} (${refLap.formatted})` : ''), padL, 11);
+    }
+
+    function stopPlay() {
+      if (playTimer) { clearInterval(playTimer); playTimer = null; }
+      document.getElementById('btnPlay').textContent = '▶ Play';
+    }
+
+    document.getElementById('btnPlay').addEventListener('click', () => {
+      if (playTimer) { stopPlay(); return; }
+      const primary = DATA.laps.find(l => selectedLapNums.has(l.lapNum));
+      if (!primary) return;
+      const scrub = document.getElementById('scrub');
+      playIdx = parseInt(scrub.value, 10) || 0;
+      if (playIdx >= primary.trace.length - 1) playIdx = 0;
+      document.getElementById('btnPlay').textContent = '⏸ Pause';
+      const spd = parseInt(document.getElementById('playSpeed').value, 10);
+      playTimer = setInterval(() => {
+        playIdx++;
+        if (playIdx >= primary.trace.length) { stopPlay(); return; }
+        scrub.value = playIdx;
+        updateScrubber(playIdx);
+      }, Math.max(25, Math.round(1000 / spd)));
+    });
+
+    document.getElementById('scrub').addEventListener('input', e => {
+      stopPlay();
+      updateScrubber(parseInt(e.target.value, 10));
+    });
+
+    ['fDriver', 'fDay', 'fType', 'fMaxLap', 'fSecIdx', 'fMaxSec', 'colorMode'].forEach(id => {
+      document.getElementById(id).addEventListener('change', applyFilters);
+      document.getElementById(id).addEventListener('input', applyFilters);
+    });
+
+    document.getElementById('mapLayer').addEventListener('change', e => {
+      if (e.target.value === 'sat') { map.removeLayer(darkLayer); satLayer.addTo(map); }
+      else { map.removeLayer(satLayer); darkLayer.addTo(map); }
+    });
+
+    document.getElementById('btnRefBest').addEventListener('click', e => {
+      compareBest = !compareBest;
+      e.target.classList.toggle('active', compareBest);
+      applyFilters();
+    });
+
+    document.getElementById('btnClearSel').addEventListener('click', () => {
+      selectedLapNums.clear();
+      document.getElementById('fDriver').value = 'ALL';
+      document.getElementById('fDay').value = 'ALL';
+      document.getElementById('fType').value = 'Clean';
+      document.getElementById('fMaxLap').value = '';
+      document.getElementById('fMaxSec').value = '';
+      applyFilters();
+    });
+
+    document.querySelectorAll('thead th[data-sort]').forEach(th => {
+      th.addEventListener('click', () => {
+        const col = th.dataset.sort;
+        if (sortCol === col) sortAsc = !sortAsc;
+        else { sortCol = col; sortAsc = true; }
+        applyFilters();
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      const stats = computeStats(filteredLaps);
+      const primary = DATA && DATA.laps.find(l => selectedLapNums.has(l.lapNum));
+      if (primary) drawSpeedChart(primary, compareBest ? stats.actualBest : null);
+    });
+
+    initMap();
+    fetch('sonoma_2026_telemetry.json')
+      .then(r => r.json())
+      .then(json => {
+        DATA = json;
+        drawGates();
+        applyFilters();
+      });
+  </script>
+</body>
+</html>
