@@ -78,6 +78,11 @@
     }
     .left-pane { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; position: relative; }
     #map { flex: 1; background: #05080f; min-height: 280px; }
+    .sec-badge {
+      background: rgba(15, 23, 42, 0.92); color: #fff; border: 2px solid #fff;
+      border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 800;
+      white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.6); text-align: center;
+    }
     .map-lock-btn {
       position: absolute; top: 10px; left: 10px; z-index: 500;
       background: rgba(17, 24, 39, 0.92); color: var(--text); border: 1px solid var(--border);
@@ -171,7 +176,12 @@
         flex-wrap: wrap; gap: 4px 8px; padding: 10px 12px; font-size: 13px; border-radius: 8px;
       }
       #map { height: 340px; min-height: 300px; }
-      .map-lock-btn { padding: 8px 12px; font-size: 13px; }
+      .sec-badge {
+      background: rgba(15, 23, 42, 0.92); color: #fff; border: 2px solid #fff;
+      border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 800;
+      white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.6); text-align: center;
+    }
+    .map-lock-btn { padding: 8px 12px; font-size: 13px; }
       .map-legend { padding: 7px 10px; font-size: 11px; top: 8px; right: 8px; }
       .grad-bar { width: 110px; }
       .playback-bar { flex-wrap: wrap; padding: 10px 14px; gap: 10px; font-size: 14px; }
@@ -282,6 +292,7 @@
       <label>Color</label>
       <select id="colorMode">
         <option value="speed">Speed Heatmap</option>
+        <option value="sectors">Sectors (S1–S4)</option>
         <option value="delta">Delta vs Actual Best</option>
         <option value="driver">Driver Color</option>
       </select>
@@ -466,18 +477,29 @@
     function drawGates() {
       gateGroup.clearLayers();
       const g = DATA.gates;
-      L.polyline(g.sf, { color: '#22c55e', weight: 4 }).bindTooltip('Start / Finish').addTo(gateGroup);
+      L.polyline(g.sf, { color: '#22c55e', weight: 5 }).bindTooltip('Start / Finish').addTo(gateGroup);
+      const makeBadge = (lat, lon, text, borderCol, tip) => {
+        const icon = L.divIcon({
+          className: '',
+          html: `<div class="sec-badge" style="border-color:${borderCol};color:${borderCol}">${text}</div>`,
+          iconSize: [34, 22],
+          iconAnchor: [17, 11]
+        });
+        L.marker([lat, lon], { icon }).bindTooltip(tip).addTo(gateGroup);
+      };
+      makeBadge(g.sf[0][0], g.sf[0][1], 'S/F', '#22c55e', 'Start / Finish Line');
       [
-        [g.s1, 'S1: Carousel', '#38bdf8'],
-        [g.s2, 'S2: Esses Crest', '#eab308'],
-        [g.s3, 'S3: T10 Sweeper', '#c084fc']
-      ].forEach(([pt, label, col]) => {
-        L.circleMarker([pt.lat, pt.lon], { radius: 5, color: col, fillColor: col, fillOpacity: 0.9 })
-          .bindTooltip(label).addTo(gateGroup);
+        [g.s1, 'S1', '#38bdf8', 'End of Sector 1 (Carousel)'],
+        [g.s2, 'S2', '#eab308', 'End of Sector 2 (Esses Crest)'],
+        [g.s3, 'S3', '#c084fc', 'End of Sector 3 (T10 Sweeper)']
+      ].forEach(([pt, shortLbl, col, tip]) => {
+        L.circleMarker([pt.lat, pt.lon], { radius: 8, color: '#fff', weight: 2, fillColor: col, fillOpacity: 0.95 })
+          .bindTooltip(tip).addTo(gateGroup);
+        makeBadge(pt.lat + 0.00028, pt.lon, shortLbl, col, tip);
       });
-      L.circleMarker([g.breakdown.lat, g.breakdown.lon], { radius: 6, color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.9 })
+      L.circleMarker([g.breakdown.lat, g.breakdown.lon], { radius: 7, color: '#fff', weight: 1.5, fillColor: '#ef4444', fillOpacity: 0.95 })
         .bindTooltip(g.breakdown.label).addTo(gateGroup);
-      L.circleMarker([g.redFlag.lat, g.redFlag.lon], { radius: 6, color: '#f97316', fillColor: '#f97316', fillOpacity: 0.9 })
+      L.circleMarker([g.redFlag.lat, g.redFlag.lon], { radius: 7, color: '#fff', weight: 1.5, fillColor: '#f97316', fillOpacity: 0.95 })
         .bindTooltip(g.redFlag.label).addTo(gateGroup);
       L.circleMarker([g.paddock.lat, g.paddock.lon], { radius: 5, color: '#94a3b8', fillColor: '#94a3b8', fillOpacity: 0.7 })
         .bindTooltip(g.paddock.label).addTo(gateGroup);
@@ -673,6 +695,10 @@
         lTitle.textContent = 'Speed Heatmap (mph)';
         lBar.style.background = 'linear-gradient(90deg, #06b6d4 0%, #22c55e 40%, #eab308 70%, #ef4444 100%)';
         lLbl.innerHTML = '<span>0</span><span>35</span><span>60</span><span>85+</span>';
+      } else if (mode === 'sectors') {
+        lTitle.textContent = 'Track Sectors';
+        lBar.style.background = 'linear-gradient(90deg, #38bdf8 0% 25%, #eab308 25% 50%, #c084fc 50% 75%, #22c55e 75% 100%)';
+        lLbl.innerHTML = '<span>S1</span><span>S2</span><span>S3</span><span>S4</span>';
       } else if (mode === 'delta') {
         lTitle.textContent = 'Speed Delta vs Actual Best';
         lBar.style.background = 'linear-gradient(90deg, #ef4444 0%, #cbd5e1 50%, #22c55e 100%)';
@@ -689,13 +715,20 @@
           .bindTooltip(`Reference Best: #${refLap.lapNum} ${refLap.driver} (${refLap.formatted})`).addTo(traceGroup);
       }
 
+      const SEC_COLORS = ['#38bdf8', '#eab308', '#c084fc', '#22c55e'];
       selected.forEach(lap => {
         const tr = lap.trace;
+        const s = lap.sectors || [];
+        const c1 = s[0] ?? 9999, c2 = c1 + (s[1] ?? 9999), c3 = c2 + (s[2] ?? 9999);
         for (let i = 1; i < tr.length; i++) {
           const p0 = tr[i - 1], p1 = tr[i];
           let col = DRIVER_COLORS[lap.driver] || '#38bdf8';
           if (mode === 'speed') col = speedToColor((p0[2] + p1[2]) / 2);
-          else if (mode === 'delta' && refLap) {
+          else if (mode === 'sectors') {
+            const t = p1[3];
+            const si = s[0] != null ? (t <= c1 ? 0 : t <= c2 ? 1 : t <= c3 ? 2 : 3) : 0;
+            col = SEC_COLORS[si];
+          } else if (mode === 'delta' && refLap) {
             const refSpd = nearestSpeed(refLap.trace, p1[0], p1[1]);
             col = deltaToColor(p1[2] - refSpd);
           }
