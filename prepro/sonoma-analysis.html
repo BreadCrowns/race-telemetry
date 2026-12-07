@@ -79,9 +79,10 @@
     .left-pane { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; position: relative; }
     #map { flex: 1; background: #05080f; min-height: 280px; }
     .sec-badge {
-      background: rgba(15, 23, 42, 0.92); color: #fff; border: 2px solid #fff;
-      border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 800;
-      white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.6); text-align: center;
+      background: rgba(255, 255, 255, 0.92); color: #000; border: 2px solid #000;
+      border-radius: 6px; padding: 2px 6px; font-size: 12px; font-weight: 900;
+      white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.65); text-align: center;
+      letter-spacing: 0.3px;
     }
     .map-lock-btn {
       position: absolute; top: 10px; left: 10px; z-index: 500;
@@ -177,9 +178,10 @@
       }
       #map { height: 340px; min-height: 300px; }
       .sec-badge {
-      background: rgba(15, 23, 42, 0.92); color: #fff; border: 2px solid #fff;
-      border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 800;
-      white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.6); text-align: center;
+      background: rgba(255, 255, 255, 0.92); color: #000; border: 2px solid #000;
+      border-radius: 6px; padding: 2px 6px; font-size: 12px; font-weight: 900;
+      white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.65); text-align: center;
+      letter-spacing: 0.3px;
     }
     .map-lock-btn { padding: 8px 12px; font-size: 13px; }
       .map-legend { padding: 7px 10px; font-size: 11px; top: 8px; right: 8px; }
@@ -481,7 +483,7 @@
       const makeBadge = (lat, lon, text, borderCol, tip) => {
         const icon = L.divIcon({
           className: '',
-          html: `<div class="sec-badge" style="border-color:${borderCol};color:${borderCol}">${text}</div>`,
+          html: `<div class="sec-badge" style="border-color:${borderCol}">${text}</div>`,
           iconSize: [34, 22],
           iconAnchor: [17, 11]
         });
@@ -493,9 +495,7 @@
         [g.s2, 'S2', '#eab308', 'End of Sector 2 (Esses Crest)'],
         [g.s3, 'S3', '#c084fc', 'End of Sector 3 (T10 Sweeper)']
       ].forEach(([pt, shortLbl, col, tip]) => {
-        L.circleMarker([pt.lat, pt.lon], { radius: 8, color: '#fff', weight: 2, fillColor: col, fillOpacity: 0.95 })
-          .bindTooltip(tip).addTo(gateGroup);
-        makeBadge(pt.lat + 0.00028, pt.lon, shortLbl, col, tip);
+        makeBadge(pt.lat, pt.lon, shortLbl, col, tip);
       });
       L.circleMarker([g.breakdown.lat, g.breakdown.lon], { radius: 7, color: '#fff', weight: 1.5, fillColor: '#ef4444', fillOpacity: 0.95 })
         .bindTooltip(g.breakdown.label).addTo(gateGroup);
