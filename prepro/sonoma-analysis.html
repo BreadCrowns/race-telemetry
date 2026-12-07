@@ -246,7 +246,6 @@
         </select>
         <input type="range" id="scrub" min="0" max="100" value="0" />
         <span id="scrubReadout" style="min-width:165px;text-align:right;font-variant-numeric:tabular-nums">0.0s &bull; -- mph</span>
-        <a id="btnWatchLap" href="#" target="_blank" rel="noopener" style="display:none;background:#dc2626;color:#fff;text-decoration:none;padding:4px 10px;border-radius:6px;font-weight:600;font-size:11px;white-space:nowrap">&#9654; YouTube</a>
       </div>
       <div class="chart-wrap">
         <canvas id="speedChart"></canvas>
@@ -272,7 +271,6 @@
               <th data-sort="s3">S4</th>
               <th data-sort="avgMph">Avg</th>
               <th data-sort="topMph">Top</th>
-              <th>Video</th>
               <th data-sort="type">Type / Notes</th>
             </tr>
           </thead>
@@ -305,26 +303,6 @@
       const m = Math.floor(sec / 60);
       const s = (sec % 60).toFixed(2).padStart(5, '0');
       return `${String(m).padStart(2, '0')}:${s}`;
-    }
-
-    function getYouTubeUrl(lap) {
-      const startMs = Date.parse(`${lap.date}T${lap.startTime}-08:00`);
-      if (lap.date === '2026-12-04') {
-        const t = Math.max(0, Math.round((startMs - Date.parse('2026-12-04T20:50:05Z')) / 1000));
-        return `https://www.youtube.com/live/KZ6ySN9Ehlg?t=${t}s`;
-      }
-      if (lap.date === '2026-12-05') {
-        const t = Math.max(0, Math.round((startMs - Date.parse('2026-12-05T17:48:43Z')) / 1000));
-        return `https://www.youtube.com/live/1LXdKXiMSi0?t=${t}s`;
-      }
-      // Sunday Dec 6: split between morning stream T0iirtyjKxc (ends 12:16:11 PST, len 9632s) & afternoon 8HrArJcrluk
-      const dec6Stream1End = Date.parse('2026-12-06T20:16:11Z');
-      if (startMs <= dec6Stream1End) {
-        const t = Math.max(0, 9632 - Math.round((dec6Stream1End - startMs) / 1000));
-        return `https://www.youtube.com/live/T0iirtyjKxc?t=${t}s`;
-      }
-      const t = Math.max(0, Math.round((startMs - Date.parse('2026-12-06T20:33:21Z')) / 1000));
-      return `https://www.youtube.com/live/8HrArJcrluk?t=${t}s`;
     }
 
     function speedToColor(mph) {
@@ -519,7 +497,6 @@
           const isPurp = l.type === 'Clean' && l.sectors && l.sectors[i] === stats.bestSec[i];
           return `<td class="${isPurp ? 'purple-sec' : ''}">${val}</td>`;
         }).join('');
-        const ytUrl = getYouTubeUrl(l);
         return `<tr class="${sel}" data-lap="${l.lapNum}">
           <td><strong>${l.lapNum}</strong></td>
           <td>${l.day.slice(0,3)} ${l.startTime}</td>
@@ -528,7 +505,6 @@
           ${secCells}
           <td>${l.avgMph}</td>
           <td>${l.topMph}</td>
-          <td><a href="${ytUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:#f87171;text-decoration:none;font-weight:600" title="Open stream at lap start">&#9654;</a></td>
           <td><span class="badge ${badgeCls}">${l.type}</span> <span style="color:var(--muted);font-size:11px">${l.notes}</span></td>
         </tr>`;
       }).join('');
@@ -606,10 +582,7 @@
       });
 
       const primary = selected[0];
-      const watchBtn = document.getElementById('btnWatchLap');
       if (primary && primary.trace.length > 0) {
-        watchBtn.href = getYouTubeUrl(primary);
-        watchBtn.style.display = 'inline-block';
         document.getElementById('selStatus').textContent =
           selected.length > 1
             ? `Comparing ${selected.length} laps: ${selected.map(x => '#' + x.lapNum).join(', ')}`
