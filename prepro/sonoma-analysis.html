@@ -127,8 +127,47 @@
     @media (max-width: 1050px) {
       body { height: auto; overflow: auto; }
       .main { grid-template-columns: 1fr; }
-      #map { height: 420px; }
-      .table-scroll { max-height: 500px; }
+      .left-pane { border-right: none; border-bottom: 1px solid var(--border); }
+      #map { height: 52vh; min-height: 300px; }
+      .table-scroll { max-height: 62vh; -webkit-overflow-scrolling: touch; }
+    }
+    .mobile-filter-toggle { display: none; }
+    .mobile-jump { display: none; }
+    @media (max-width: 768px) {
+      header { padding: 10px 12px; gap: 8px; }
+      .title-block h1 { font-size: 15px; }
+      .title-block .sub { font-size: 11px; }
+      .kpis { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; gap: 8px; }
+      .kpi { min-width: 0; padding: 8px 10px; }
+      .kpi .val { font-size: 15px; }
+      .mobile-filter-toggle {
+        display: flex; width: 100%; justify-content: space-between; align-items: center;
+        background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 12px;
+      }
+      .controls { display: none; padding: 10px 12px; gap: 8px; }
+      .controls.open { display: grid; grid-template-columns: repeat(2, 1fr); }
+      .ctrl-group { flex-direction: column; align-items: stretch; gap: 3px; }
+      .ctrl-group select, .ctrl-group input[type="number"] { width: 100% !important; min-height: 36px; font-size: 14px; }
+      .controls button { min-height: 36px; font-size: 13px; }
+      .driver-bar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 8px 12px; }
+      .drv-pill { flex: 0 0 auto; padding: 6px 10px; }
+      #map { height: 46vh; min-height: 260px; }
+      .map-legend { padding: 6px 8px; font-size: 10px; top: 8px; right: 8px; }
+      .grad-bar { width: 105px; }
+      .playback-bar { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
+      .playback-bar button { min-height: 36px; padding: 6px 12px; }
+      .playback-bar select { min-height: 36px; font-size: 14px; }
+      #scrubReadout { min-width: auto !important; font-size: 11px; }
+      .chart-wrap { height: 130px; }
+      .table-head-bar { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+      tbody td { padding: 9px 7px; font-size: 12px; }
+      .mobile-jump {
+        display: flex; position: fixed; bottom: 12px; right: 12px; z-index: 1000; gap: 6px;
+      }
+      .mobile-jump button {
+        background: rgba(17, 24, 39, 0.92); border: 1px solid var(--accent);
+        border-radius: 20px; padding: 8px 14px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+      }
     }
   </style>
 </head>
@@ -162,7 +201,14 @@
     </div>
   </header>
 
-  <div class="controls">
+  <div class="mobile-filter-toggle">
+    <button id="btnMobileFilters" style="width:100%;display:flex;justify-content:space-between;align-items:center">
+      <span>Filters, Sectors &amp; Map Mode</span>
+      <span id="mobileFilterArrow">&#9660;</span>
+    </button>
+  </div>
+
+  <div class="controls" id="controlsBar">
     <div class="ctrl-group">
       <label>Driver</label>
       <select id="fDriver">
@@ -252,10 +298,13 @@
       </div>
     </div>
 
-    <div class="right-pane">
+    <div class="right-pane" id="tablePane">
       <div class="table-head-bar">
         <span id="selStatus">Click a lap to inspect &bull; Shift+Click to overlay multiple laps</span>
-        <span id="theoSplitText" style="color:var(--purple);font-weight:600"></span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <button id="btnMultiSelect" style="padding:3px 8px;font-size:11px" title="Toggle multi-lap comparison without Shift">Multi-Select: OFF</button>
+          <span id="theoSplitText" style="color:var(--purple);font-weight:600"></span>
+        </div>
       </div>
       <div class="table-scroll">
         <table>
@@ -280,6 +329,11 @@
     </div>
   </div>
 
+  <div class="mobile-jump">
+    <button onclick="document.getElementById('map').scrollIntoView({behavior:'smooth'})">&#128506; Map</button>
+    <button onclick="document.getElementById('tablePane').scrollIntoView({behavior:'smooth'})">&#128203; Laps</button>
+  </div>
+
   <script>
     const DRIVER_COLORS = {
       Matt: '#38bdf8',
@@ -294,6 +348,7 @@
     let sortCol = 'lapNum';
     let sortAsc = true;
     let compareBest = true;
+    let multiSelectMode = false;
 
     let map, satLayer, darkLayer, traceGroup, gateGroup, carMarker;
     let playTimer = null, playIdx = 0;
@@ -513,11 +568,14 @@
       tbody.querySelectorAll('tr').forEach(tr => {
         tr.addEventListener('click', e => {
           const lapNum = parseInt(tr.dataset.lap, 10);
-          if (e.shiftKey) {
+          if (e.shiftKey || multiSelectMode) {
             if (selectedLapNums.has(lapNum)) selectedLapNums.delete(lapNum);
             else selectedLapNums.add(lapNum);
           } else {
             selectedLapNums = new Set([lapNum]);
+            if (window.innerWidth <= 768) {
+              document.getElementById('map').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
           }
           stopPlay();
           renderTable(stats);
@@ -711,7 +769,20 @@
       });
     });
 
+    document.getElementById('btnMobileFilters').addEventListener('click', () => {
+      const bar = document.getElementById('controlsBar');
+      const open = bar.classList.toggle('open');
+      document.getElementById('mobileFilterArrow').textContent = open ? '▲' : '▼';
+    });
+
+    document.getElementById('btnMultiSelect').addEventListener('click', e => {
+      multiSelectMode = !multiSelectMode;
+      e.target.classList.toggle('active', multiSelectMode);
+      e.target.textContent = multiSelectMode ? 'Multi-Select: ON' : 'Multi-Select: OFF';
+    });
+
     window.addEventListener('resize', () => {
+      if (map) map.invalidateSize();
       const stats = computeStats(filteredLaps);
       const primary = DATA && DATA.laps.find(l => selectedLapNums.has(l.lapNum));
       if (primary) drawSpeedChart(primary, compareBest ? stats.actualBest : null);
