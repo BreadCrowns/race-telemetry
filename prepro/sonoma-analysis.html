@@ -78,6 +78,13 @@
     }
     .left-pane { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-height: 0; position: relative; }
     #map { flex: 1; background: #05080f; min-height: 280px; }
+    .map-lock-btn {
+      position: absolute; top: 10px; left: 10px; z-index: 500;
+      background: rgba(17, 24, 39, 0.92); color: var(--text); border: 1px solid var(--border);
+      border-radius: 8px; padding: 7px 12px; font-size: 12px; font-weight: 600; cursor: pointer;
+      backdrop-filter: blur(4px);
+    }
+    .map-lock-btn.unlocked { border-color: var(--accent); color: #38bdf8; }
     .map-legend {
       position: absolute; top: 10px; right: 10px; z-index: 500;
       background: rgba(17, 24, 39, 0.9); border: 1px solid var(--border); border-radius: 8px;
@@ -134,39 +141,57 @@
     .mobile-filter-toggle { display: none; }
     .mobile-jump { display: none; }
     @media (max-width: 768px) {
-      header { padding: 10px 12px; gap: 8px; }
-      .title-block h1 { font-size: 15px; }
-      .title-block .sub { font-size: 11px; }
-      .kpis { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; gap: 8px; }
-      .kpi { min-width: 0; padding: 8px 10px; }
-      .kpi .val { font-size: 15px; }
+      body { font-size: 15px; }
+      header { padding: 14px 14px; gap: 12px; }
+      .title-block h1 { font-size: 18px; line-height: 1.25; }
+      .title-block .sub { font-size: 13px; margin-top: 2px; }
+      .kpis { display: grid; grid-template-columns: repeat(2, 1fr); width: 100%; gap: 10px; }
+      .kpi { min-width: 0; padding: 12px 12px; border-radius: 10px; }
+      .kpi .lbl { font-size: 11px; }
+      .kpi .val { font-size: 20px; margin-top: 3px; }
+      .kpi .sub { font-size: 12px; margin-top: 2px; }
       .mobile-filter-toggle {
         display: flex; width: 100%; justify-content: space-between; align-items: center;
-        background: var(--panel); border-bottom: 1px solid var(--border); padding: 8px 12px;
+        background: var(--panel); border-bottom: 1px solid var(--border); padding: 10px 14px;
       }
-      .controls { display: none; padding: 10px 12px; gap: 8px; }
-      .controls.open { display: grid; grid-template-columns: repeat(2, 1fr); }
-      .ctrl-group { flex-direction: column; align-items: stretch; gap: 3px; }
-      .ctrl-group select, .ctrl-group input[type="number"] { width: 100% !important; min-height: 36px; font-size: 14px; }
-      .controls button { min-height: 36px; font-size: 13px; }
-      .driver-bar { flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 8px 12px; }
-      .drv-pill { flex: 0 0 auto; padding: 6px 10px; }
-      #map { height: 46vh; min-height: 260px; }
-      .map-legend { padding: 6px 8px; font-size: 10px; top: 8px; right: 8px; }
-      .grad-bar { width: 105px; }
-      .playback-bar { flex-wrap: wrap; padding: 8px 10px; gap: 8px; }
-      .playback-bar button { min-height: 36px; padding: 6px 12px; }
-      .playback-bar select { min-height: 36px; font-size: 14px; }
-      #scrubReadout { min-width: auto !important; font-size: 11px; }
-      .chart-wrap { height: 130px; }
-      .table-head-bar { flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
-      tbody td { padding: 9px 7px; font-size: 12px; }
+      .mobile-filter-toggle button { min-height: 44px; font-size: 15px; padding: 10px 14px; }
+      .controls { display: none; padding: 12px 14px; gap: 12px; }
+      .controls.open { display: grid; grid-template-columns: 1fr 1fr; }
+      .ctrl-group { flex-direction: column; align-items: stretch; gap: 5px; }
+      .ctrl-group label { font-size: 12px; }
+      .ctrl-group select, .ctrl-group input[type="number"] {
+        width: 100% !important; min-height: 44px; font-size: 16px; padding: 8px 10px;
+      }
+      .controls button { min-height: 44px; font-size: 14px; padding: 10px 12px; }
+      .driver-bar {
+        display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 10px 14px;
+      }
+      .driver-bar > span { grid-column: 1 / -1; font-size: 12px !important; }
+      .drv-pill {
+        flex-wrap: wrap; gap: 4px 8px; padding: 10px 12px; font-size: 13px; border-radius: 8px;
+      }
+      #map { height: 340px; min-height: 300px; }
+      .map-lock-btn { padding: 8px 12px; font-size: 13px; }
+      .map-legend { padding: 7px 10px; font-size: 11px; top: 8px; right: 8px; }
+      .grad-bar { width: 110px; }
+      .playback-bar { flex-wrap: wrap; padding: 10px 14px; gap: 10px; font-size: 14px; }
+      .playback-bar button { min-height: 44px; padding: 8px 16px; font-size: 15px; }
+      .playback-bar select { min-height: 44px; font-size: 16px; width: 72px !important; }
+      .playback-bar input[type="range"] { min-width: 140px; height: 28px; }
+      #scrubReadout { min-width: 100% !important; text-align: left !important; font-size: 14px; }
+      .chart-wrap { height: 170px; padding: 8px 12px; }
+      .table-head-bar { flex-wrap: wrap; gap: 8px; padding: 12px 14px; font-size: 14px; }
+      #btnMultiSelect { min-height: 38px; padding: 6px 12px !important; font-size: 13px !important; }
+      .table-scroll { max-height: 70vh; }
+      thead th { padding: 12px 10px; font-size: 12px; }
+      tbody td { padding: 12px 10px; font-size: 14px; }
+      .badge { font-size: 11px; padding: 3px 7px; }
       .mobile-jump {
-        display: flex; position: fixed; bottom: 12px; right: 12px; z-index: 1000; gap: 6px;
+        display: flex; position: fixed; bottom: 14px; right: 14px; z-index: 1000; gap: 8px;
       }
       .mobile-jump button {
-        background: rgba(17, 24, 39, 0.92); border: 1px solid var(--accent);
-        border-radius: 20px; padding: 8px 14px; font-size: 12px; box-shadow: 0 4px 12px rgba(0,0,0,0.45);
+        background: rgba(17, 24, 39, 0.95); border: 1.5px solid var(--accent);
+        border-radius: 24px; padding: 10px 16px; font-size: 14px; box-shadow: 0 4px 14px rgba(0,0,0,0.5);
       }
     }
   </style>
@@ -277,6 +302,7 @@
   <div class="main">
     <div class="left-pane">
       <div id="map"></div>
+      <button class="map-lock-btn" id="btnMapLock" title="Toggle map pan/zoom">&#128274; Map Locked</button>
       <div class="map-legend" id="mapLegend">
         <div style="font-weight:700" id="legendTitle">Speed Heatmap (mph)</div>
         <div class="grad-bar" id="legendBar"></div>
@@ -382,8 +408,48 @@
       return '#cbd5e1';
     }
 
+    const COURSE_BOUNDS = [[38.1583, -122.4637], [38.1670, -122.4517]];
+    let mapLocked = true;
+
+    function fitCourse() {
+      if (map) map.fitBounds(COURSE_BOUNDS, { padding: [14, 14] });
+    }
+
+    function setMapLock(locked) {
+      mapLocked = locked;
+      const btn = document.getElementById('btnMapLock');
+      if (locked) {
+        map.dragging.disable();
+        map.touchZoom.disable();
+        map.doubleClickZoom.disable();
+        map.scrollWheelZoom.disable();
+        map.boxZoom.disable();
+        if (map.tap) map.tap.disable();
+        btn.textContent = '🔒 Map Locked';
+        btn.classList.remove('unlocked');
+        fitCourse();
+      } else {
+        map.dragging.enable();
+        map.touchZoom.enable();
+        map.doubleClickZoom.enable();
+        map.scrollWheelZoom.enable();
+        map.boxZoom.enable();
+        if (map.tap) map.tap.enable();
+        btn.textContent = '🔓 Map Unlocked';
+        btn.classList.add('unlocked');
+      }
+    }
+
     function initMap() {
-      map = L.map('map', { zoomControl: true }).setView([38.1626, -122.4576], 16);
+      map = L.map('map', {
+        zoomControl: false,
+        dragging: false,
+        touchZoom: false,
+        scrollWheelZoom: false,
+        doubleClickZoom: false,
+        boxZoom: false
+      });
+      fitCourse();
       satLayer = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
         maxZoom: 19, attribution: 'Esri'
       }).addTo(map);
@@ -781,8 +847,15 @@
       e.target.textContent = multiSelectMode ? 'Multi-Select: ON' : 'Multi-Select: OFF';
     });
 
+    document.getElementById('btnMapLock').addEventListener('click', () => {
+      setMapLock(!mapLocked);
+    });
+
     window.addEventListener('resize', () => {
-      if (map) map.invalidateSize();
+      if (map) {
+        map.invalidateSize();
+        if (mapLocked) fitCourse();
+      }
       const stats = computeStats(filteredLaps);
       const primary = DATA && DATA.laps.find(l => selectedLapNums.has(l.lapNum));
       if (primary) drawSpeedChart(primary, compareBest ? stats.actualBest : null);
