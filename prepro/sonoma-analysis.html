@@ -84,6 +84,11 @@
       white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.65); text-align: center;
       letter-spacing: 0.3px;
     }
+    .top-spd-badge {
+      background: rgba(239, 68, 68, 0.95); color: #fff; border: 2px solid #fff;
+      border-radius: 12px; padding: 2px 8px; font-size: 11px; font-weight: 800;
+      white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.7); text-align: center;
+    }
     .map-lock-btn {
       position: absolute; top: 10px; left: 10px; z-index: 500;
       background: rgba(17, 24, 39, 0.92); color: var(--text); border: 1px solid var(--border);
@@ -182,6 +187,11 @@
       border-radius: 6px; padding: 2px 6px; font-size: 12px; font-weight: 900;
       white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,0.65); text-align: center;
       letter-spacing: 0.3px;
+    }
+    .top-spd-badge {
+      background: rgba(239, 68, 68, 0.95); color: #fff; border: 2px solid #fff;
+      border-radius: 12px; padding: 2px 8px; font-size: 11px; font-weight: 800;
+      white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,0.7); text-align: center;
     }
     .map-lock-btn { padding: 8px 12px; font-size: 13px; }
       .map-legend { padding: 7px 10px; font-size: 11px; top: 8px; right: 8px; }
@@ -766,6 +776,23 @@
           L.polyline([[p0[0], p0[1]], [p1[0], p1[1]]], { color: col, weight: 4, opacity: 0.92 })
             .bindTooltip(`Lap #${lap.lapNum} (${lap.driver})<br>${p1[2]} mph @ ${p1[3]}s`)
             .addTo(traceGroup);
+        }
+        if (tr.length > 0) {
+          let maxPt = tr[0];
+          for (let i = 1; i < tr.length; i++) {
+            if (tr[i][2] > maxPt[2]) maxPt = tr[i];
+          }
+          const tip = `Lap #${lap.lapNum} (${lap.driver}) Top Speed: ${maxPt[2].toFixed(1)} mph @ ${maxPt[3].toFixed(1)}s`;
+          L.circleMarker([maxPt[0], maxPt[1]], {
+            radius: 7, color: '#fff', weight: 2, fillColor: '#ef4444', fillOpacity: 1
+          }).bindTooltip(tip).addTo(traceGroup);
+          const spdIcon = L.divIcon({
+            className: '',
+            html: `<div class="top-spd-badge">&#9889; ${Math.round(maxPt[2])} mph</div>`,
+            iconSize: [74, 22],
+            iconAnchor: [37, -6]
+          });
+          L.marker([maxPt[0], maxPt[1]], { icon: spdIcon }).bindTooltip(tip).addTo(traceGroup);
         }
       });
 
