@@ -235,6 +235,11 @@
         <div class="val">-- mph</div>
         <div class="sub">--</div>
       </div>
+      <div class="kpi" id="kpiOfficial" title="GPS vs Official MYLAPS Speedhive (#901)">
+        <div class="lbl">GPS vs Official (#901)</div>
+        <div class="val">--</div>
+        <div class="sub">--</div>
+      </div>
     </div>
   </header>
 
@@ -352,7 +357,9 @@
               <th data-sort="lapNum">#</th>
               <th data-sort="day">Day / Time</th>
               <th data-sort="driver">Driver</th>
-              <th data-sort="lapSec">Lap</th>
+              <th data-sort="lapSec">GPS Lap</th>
+              <th data-sort="offSec">Official</th>
+              <th data-sort="offDelta">&Delta; (s)</th>
               <th data-sort="s0">S1</th>
               <th data-sort="s1">S2</th>
               <th data-sort="s2">S3</th>
@@ -583,6 +590,8 @@
           va = a.sectors ? (a.sectors[idx] ?? 9999) : 9999;
           vb = b.sectors ? (b.sectors[idx] ?? 9999) : 9999;
         }
+        if (va == null) va = 999999;
+        if (vb == null) vb = 999999;
         if (va < vb) return sortAsc ? -1 : 1;
         if (va > vb) return sortAsc ? 1 : -1;
         return 0;
@@ -627,6 +636,18 @@
       document.getElementById('kpiTopSpeed').onclick = () => {
         if (ts) { selectedLapNums = new Set([ts.lapNum]); applyFilters(); }
       };
+
+      const matched = filteredLaps.filter(l => l.offDelta != null);
+      if (matched.length > 0) {
+        const abs = matched.map(l => Math.abs(l.offDelta)).sort((a, b) => a - b);
+        const med = abs[Math.floor(abs.length / 2)];
+        const w1 = matched.filter(l => Math.abs(l.offDelta) <= 1.0).length;
+        document.querySelector('#kpiOfficial .val').textContent = `±${med.toFixed(2)}s`;
+        document.querySelector('#kpiOfficial .sub').textContent = `${w1}/${matched.length} within ±1s`;
+      } else {
+        document.querySelector('#kpiOfficial .val').textContent = '--';
+        document.querySelector('#kpiOfficial .sub').textContent = '0 matched';
+      }
     }
 
     function renderTable(stats) {
@@ -640,11 +661,21 @@
           const isPurp = l.type === 'Clean' && l.sectors && l.sectors[i] === stats.bestSec[i];
           return `<td class="${isPurp ? 'purple-sec' : ''}">${val}</td>`;
         }).join('');
+        const offCell = l.offTime ? `<span title="Speedhive ${l.offLap} (${l.offStatus || ''})">${l.offTime}</span>` : '--';
+        let deltaCell = '--';
+        if (l.offDelta != null) {
+          const absD = Math.abs(l.offDelta);
+          const dCol = absD <= 0.5 ? 'var(--green)' : absD <= 1.5 ? 'var(--text)' : 'var(--yellow)';
+          const sign = l.offDelta > 0 ? '+' : '';
+          deltaCell = `<span style="color:${dCol};font-weight:600">${sign}${l.offDelta.toFixed(2)}</span>`;
+        }
         return `<tr class="${sel}" data-lap="${l.lapNum}">
           <td><strong>${l.lapNum}</strong></td>
           <td>${l.day.slice(0,3)} ${l.startTime}</td>
           <td><span style="color:${DRIVER_COLORS[l.driver] || '#e2e8f0'};font-weight:600">${l.driver}</span></td>
           <td class="${isBest ? 'best-lap' : ''}">${l.formatted}</td>
+          <td>${offCell}</td>
+          <td>${deltaCell}</td>
           ${secCells}
           <td>${l.avgMph}</td>
           <td>${l.topMph}</td>
@@ -740,10 +771,11 @@
 
       const primary = selected[0];
       if (primary && primary.trace.length > 0) {
+        const offTxt = primary.offTime ? ` • Official ${primary.offLap}: ${primary.offTime} (Δ ${primary.offDelta > 0 ? '+' : ''}${primary.offDelta.toFixed(2)}s)` : '';
         document.getElementById('selStatus').textContent =
           selected.length > 1
             ? `Comparing ${selected.length} laps: ${selected.map(x => '#' + x.lapNum).join(', ')}`
-            : `Lap #${primary.lapNum} • ${primary.driver} • ${primary.formatted} (${primary.day} ${primary.startTime})`;
+            : `Lap #${primary.lapNum} • ${primary.driver} • GPS ${primary.formatted}${offTxt}`;
         const scrub = document.getElementById('scrub');
         scrub.max = primary.trace.length - 1;
         scrub.value = 0;
